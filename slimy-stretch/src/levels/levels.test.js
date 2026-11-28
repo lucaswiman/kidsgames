@@ -12,6 +12,7 @@ import { ASTEROID_WARN, padCenter, simulateBooster } from '../logic/space.js';
 import { CANE_LENGTH, CANE_THICK, caneShape, rainBottom, ropeDrop } from '../logic/candy.js';
 import { isSolidKind } from '../logic/level.js';
 import { armSwingSpot, armToss, simulateSpring, simulateToss } from '../logic/robots.js';
+import { simulateJack, toppleNow } from '../logic/toys.js';
 import {
   balloonPath,
   BASKET_SIT,
@@ -329,6 +330,72 @@ describe('levels', () => {
         }
       });
 
+      it('has its toy box things in sensible places', () => {
+        const empty = (col, row) => tileAt(level, col, row) === TileKind.EMPTY;
+        const solidUnder = (col, row) => isSolidKind(tileAt(level, col, row + 1));
+        // Each jack-in-the-box launches you somewhere you stick, safely.
+        expect((def.jacks || []).length).toBe(level.jacks.length);
+        for (const j of level.jacks) {
+          expect(simulateJack(level, j)).toBeTruthy();
+        }
+        for (const thing of [...level.windups, ...level.tops]) {
+          // Wind-up toys and spinning tops go along a floor.
+          expect(solidUnder(thing.col, thing.row)).toBe(true);
+        }
+        for (const ball of def.balls || []) {
+          // A bouncy ball starts in open space.
+          expect(empty(...ball.at)).toBe(true);
+        }
+        for (const t of def.trains || []) {
+          // A toy train chugs along a floor, through open space.
+          const [row, c0, c1] = [t.at[1], ...[t.at[0], t.to].sort((a, b) => a - b)];
+          for (let col = c0; col < c1 + (t.length || 3); col++) {
+            expect(empty(col, row)).toBe(true);
+            expect(solidUnder(col, row)).toBe(true);
+          }
+        }
+        // Towers of toy blocks stand on a floor, in cells that are empty in
+        // the map, and when they topple over (in any order, here the order
+        // they're listed in) every block lands somewhere, without burying
+        // anything (the slime's start, the door, tokens, checkpoints or toys).
+        const knocked = { ...level, tiles: level.tiles.map(r => r.slice()) };
+        const cellOf = p => `${Math.floor(p.x / TILE)},${Math.floor(p.y / TILE)}`;
+        const things = new Set(
+          [
+            level.start,
+            level.exit,
+            ...level.tokens,
+            ...level.cores,
+            ...level.checkpoints,
+            ...level.jacks,
+            ...level.windups,
+            ...level.tops,
+            ...level.springs,
+          ]
+            .filter(Boolean)
+            .map(cellOf)
+        );
+        for (const tower of level.towers) {
+          expect(solidUnder(tower.col, tower.row)).toBe(true);
+          for (const c of tower.cells) {
+            expect(def.map[c.row][c.col]).toBe('.');
+          }
+          const landings = toppleNow(knocked, tower);
+          expect(landings.every(Boolean)).toBe(true);
+          for (const c of [...tower.cells, ...landings]) {
+            expect(things.has(`${c.col},${c.row}`)).toBe(false);
+          }
+        }
+      });
+
+      it('can be finished with every tower of toy blocks knocked over', { timeout: 90000 }, () => {
+        if (!level.towers.length) {
+          return;
+        }
+        const toppled = new Set(level.towers.map((_t, i) => i));
+        expect(solveLevel({ ...level, solverState: { toppled } }).exit).toBe(true);
+      });
+
       it('never rains sour candy on ice cream (you have to stand on it)', () => {
         level.tiles.forEach((row, r) =>
           row.forEach((kind, col) => {
@@ -401,8 +468,8 @@ describe('levels', () => {
             let caught;
             if (def.chaser.kind === 'rise') {
               caught = pos.y < level.exit.y + 24;
-            } else if (def.chaser.kind === 'wall') {
-              // The firewall's front edge reaching the door.
+            } else if (def.chaser.kind === 'wall' || def.chaser.kind === 'bear') {
+              // The firewall's front edge (or the teddy bear's snout) reaching the door.
               caught = pos.dir > 0 ? pos.x > level.exit.x - 24 : pos.x < level.exit.x + 24;
             } else {
               caught = pos.x + pos.radius > level.exit.x - 24;

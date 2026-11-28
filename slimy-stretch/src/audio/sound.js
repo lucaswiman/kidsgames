@@ -501,6 +501,59 @@ export const sfx = {
   },
   // Shrinking back down.
   shrink: () => tone({ freq: 800, to: 200, dur: 0.5, vol: 0.14, type: 'triangle' }),
+  // Click-click-click: a wind-up toy's key winding it back up.
+  windup: () => {
+    for (let i = 0; i < 5; i++) {
+      noise({ dur: 0.03, vol: 0.12, filter: 4000, to: 2500, delay: i * 0.12 });
+    }
+  },
+  // A wind-up toy running down: its whirr slowing to a stop.
+  windDown: () => tone({ freq: 420, to: 90, dur: 0.6, vol: 0.06, type: 'sawtooth' }),
+  // POP goes the jack-in-the-box! (With a little "pop goes the weasel" tune.)
+  jackPop: () => {
+    tone({ freq: 180, to: 1100, dur: 0.18, vol: 0.25, type: 'triangle' });
+    noise({ dur: 0.08, vol: 0.2, filter: 3000, to: 800 });
+    [784, 659, 784, 1047].forEach((f, i) =>
+      tone({ freq: f, dur: 0.1, vol: 0.08, type: 'sine', delay: 0.2 + i * 0.1 })
+    );
+  },
+  // Whirr-WHACK! A spinning top flings you off.
+  topBump: () => {
+    tone({ freq: 900, to: 1400, dur: 0.15, vol: 0.1, type: 'sawtooth' });
+    noise({ dur: 0.1, vol: 0.2, filter: 2500, to: 600, delay: 0.05 });
+  },
+  // BONK! A bouncy ball.
+  ballBump: () => {
+    tone({ freq: 220, to: 520, dur: 0.18, vol: 0.25, type: 'sine' });
+    tone({ freq: 520, to: 300, dur: 0.15, vol: 0.12, type: 'triangle', delay: 0.15 });
+  },
+  // A bouncy ball bouncing off the floor.
+  ballBounce: () => tone({ freq: 160, to: 320, dur: 0.12, vol: 0.08, type: 'sine' }),
+  // A tower of blocks wobbling...
+  wobble: () => {
+    [300, 260, 320, 240].forEach((f, i) =>
+      tone({ freq: f, dur: 0.08, vol: 0.1, type: 'square', delay: i * 0.08 })
+    );
+  },
+  // ...and CRASH! (Clatter-clatter-clonk.)
+  blockCrash: () => {
+    for (let i = 0; i < 5; i++) {
+      tone({ freq: 500 - i * 60, to: 200, dur: 0.08, vol: 0.18, type: 'square', delay: i * 0.05 });
+    }
+    noise({ dur: 0.3, vol: 0.2, filter: 1500, to: 300 });
+  },
+  // Toot toot! The toy train's whistle.
+  trainWhistle: () => {
+    tone({ freq: 880, dur: 0.22, vol: 0.12, type: 'triangle' });
+    tone({ freq: 1108, dur: 0.22, vol: 0.08, type: 'triangle' });
+    tone({ freq: 880, dur: 0.3, vol: 0.12, type: 'triangle', delay: 0.28 });
+    tone({ freq: 1108, dur: 0.3, vol: 0.08, type: 'triangle', delay: 0.28 });
+  },
+  // A big soft THUMP: the giant teddy bear taking a step.
+  bearStep: () => {
+    tone({ freq: 70, to: 40, dur: 0.25, vol: 0.3, type: 'sine' });
+    noise({ dur: 0.15, vol: 0.08, filter: 400, to: 100 });
+  },
 };
 
 // Each world has its own little looping tune. Notes are semitones above the
@@ -640,6 +693,13 @@ const SONGS = {
     // A bleepy chiptune, like a video game running inside the computer.
     lead: [12, 19, 24, 19, 15, 19, 22, null, 12, 19, 24, 27, 26, 24, 22, 19],
     bass: [-12, -12, 0, -12, -16, -16, -4, -16, -14, -14, -2, -14, -9, -9, -7, -5],
+  },
+  toys: {
+    bpm: 116,
+    root: 67,
+    // A tinkly music box tune, like the one inside a jack-in-the-box.
+    lead: [0, 4, 7, 12, 7, 4, 5, null, 2, 5, 9, 14, 11, 7, 4, null],
+    bass: [-12, null, -5, null, -12, null, -7, null, -10, null, -3, null, -5, null, -12, null],
   },
   robots: {
     bpm: 128,

@@ -67,6 +67,7 @@ import {
   popupWindows,
 } from './computer.js';
 import { SPRING_ENTER, simulateSpring, TUBE_GRAB } from './robots.js';
+import { JACK_ENTER, simulateJack, TOWER_TOUCH, toppleNow } from './toys.js';
 
 const CANNON_ANGLES = 72;
 
@@ -113,7 +114,14 @@ const CANNON_ANGLES = 72;
  * toss you somewhere you can stick (a setback), welding torches and sniper
  * robots are on timers, and patrol robots never hurt, so they're all
  * ignored, and alarm doors count as open (you can wait for the alarm to
- * stop). Boss fights and Mega Slime are never needed to reach anything.
+ * stop). In the toy box, jack-in-the-boxes work like rocket boosters and
+ * toy trains like floating islands (running you over only sets you back).
+ * Wind-up toys, bouncy balls and spinning tops are ignored (you can wait for
+ * them, and the balls and tops never hurt). A tower of toy blocks is solid but
+ * not sticky until you can touch it; then it topples over and its blocks
+ * stay where they land, as sticky blocks (the falling blocks are ignored: you
+ * can stay out of their way). The giant teddy bear is a chaser. Boss fights
+ * and Mega Slime are never needed to reach anything.
  */
 
 const DIRECTIONS = 32;
@@ -392,6 +400,11 @@ function explore(level, seeds = null) {
       enter: SPRING_ENTER,
       landing: simulateSpring(level, s),
     })),
+    ...(level.jacks || []).map(j => ({
+      ...j,
+      enter: JACK_ENTER,
+      landing: simulateJack(level, j),
+    })),
   ];
   // Zero gravity: letting go of a stretch in the air floats you off.
   const flings = new Map();
@@ -648,8 +661,18 @@ function exploreWithGravity(level) {
  * A copy of the level with eaten boxes removed and gates open or (deadly)
  * closed. Leafy traps are just holes: they break as soon as you touch them.
  * Haunted furniture is where it starts out, and pop-up windows are open.
+ * Toppled towers of toy blocks (`toppled`, in the order they fell) have
+ * fallen over.
  */
-function levelView(level, eaten, openColors, powered = new Set(), woken = [], withered = null) {
+function levelView(
+  level,
+  eaten,
+  openColors,
+  powered = new Set(),
+  woken = [],
+  withered = null,
+  toppled = new Set()
+) {
   const tiles = level.tiles.map(row => row.map(k => (k === TileKind.LEAFY ? TileKind.EMPTY : k)));
   // The middle of a black hole hurts, and so does an alien plant until a
   // thrown moon rock withers it: the checker treats them like lava.
@@ -700,7 +723,11 @@ function levelView(level, eaten, openColors, powered = new Set(), woken = [], wi
     // A closed gate zaps you, which the checker treats like lava.
     tiles[g.row][g.col] = openColors.has(g.color) ? TileKind.EMPTY : TileKind.LAVA;
   }
-  return { ...level, tiles };
+  const view = { ...level, tiles };
+  for (const i of toppled) {
+    toppleNow(view, level.towers[i]);
+  }
+  return view;
 }
 
 /** Boxes a mining machine's pickaxe will smash on its own. */
@@ -733,6 +760,7 @@ export function solveLevel(level) {
   const clouds = sleepingClouds(level);
   const woken = new Set(before.woken);
   const withered = new Set(before.withered);
+  const toppled = new Set(before.toppled);
   let view;
   let result;
   // Things in eaten boxes come straight to you; things in smashed boxes drop
@@ -748,7 +776,8 @@ export function solveLevel(level) {
       openColors,
       powered,
       clouds.filter((_c, i) => woken.has(i)),
-      withered
+      withered,
+      toppled
     );
     result = exploreWithGravity(view);
     let changed = false;
@@ -785,6 +814,18 @@ export function solveLevel(level) {
         changed = true;
       }
     });
+    // Touch a tower of toy blocks (an end gets within TOWER_TOUCH of one of
+    // its blocks) and it topples over.
+    const towerReach = TILE / 2 + TOWER_TOUCH - END_RADIUS;
+    (level.towers || []).forEach((tower, i) => {
+      const touched = tower.cells.some(c =>
+        result.canTouch({ x: (c.col + 0.5) * TILE, y: (c.row + 0.5) * TILE }, towerReach)
+      );
+      if (!toppled.has(i) && touched) {
+        toppled.add(i);
+        changed = true;
+      }
+    });
     if (!changed) {
       break;
     }
@@ -810,7 +851,9 @@ export function solveLevel(level) {
     // Alien plants that a thrown moon rock can wither.
     plants: level.plants.map((_p, i) => withered.has(i)),
     touchersOf: result.touchersOf,
-    state: { eaten, openColors, powered, woken, withered },
+    // Towers of toy blocks you can topple over.
+    towers: (level.towers || []).map((_t, i) => toppled.has(i)),
+    state: { eaten, openColors, powered, woken, withered, toppled },
   };
 }
 

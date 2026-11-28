@@ -86,6 +86,18 @@ Climb like an inchworm!
   ceiling!), and after the second his fists glow every 20 seconds: glowing punches never make him
   dizzy. Beat him, eat the crate he leaves behind to get the last power core, and walk out the
   door to win
+- **The Toy Box:** the slime is TINY, and everything is a giant toy: you're inside a huge wooden
+  toy box with a carpet floor, giant alphabet blocks for walls, and crayons, rubber ducks and
+  marbles as big as houses leaning against its sides. Wind-up mice and tin soldiers march back
+  and forth, slow down as they wind down, stop while their keys wind them back up, and hurt if
+  you touch them. Towers of toy blocks lean a little to one side: bump one and it topples over
+  that way (stay out from under the falling blocks!), and the blocks stay where they land, as
+  sticky blocks to climb on, even after you lose a life. Toy trains chug back and forth along
+  their tracks: if one runs you over it hurts, but you can ride on its roof. Bouncy balls and
+  spinning tops knock you away (they never hurt), and a jack-in-the-box pops up and launches you
+  like a spring pad. Crumbling blocks are flimsy cardboard boxes, and the spikes are just toy
+  jacks lying around (harmless, as always). In the last level a kid's hand walks a **giant
+  teddy bear**, as tall as the whole level, after you: don't let it squish you!
 
 Bosses only show up in worlds that are multiples of 3. Beating a boss gives the slime new
 abilities:
@@ -143,86 +155,89 @@ to redraw them.
 
 Levels live in `src/levels/levels.js`. Each one has a map drawn with letters:
 
-| Letter | What it is                                        |
-| ------ | ------------------------------------------------- |
-| `#`    | wall (sticky)                                     |
-| `I`    | ice (you can't stick to it)                       |
-| `L`    | lava (ouch!)                                      |
-| `W`    | water (ouch!)                                     |
-| `^`    | spikes (they just look cool)                      |
-| `S`    | where the slime starts                            |
-| `E`    | the exit door                                     |
-| `C`    | checkpoint                                        |
-| `T`    | token (more points)                               |
-| `P`    | power core (collect levels need all of them)      |
-| `r`    | laser shooting right (`l` left, `u` up, `d` down) |
-| `X`    | crumbling rock (falls apart 3 s after you stick)  |
-| `M`    | metal box (eat it with the tongue)                |
-| `O`    | crack in the ceiling that drops boulders          |
-| `1`    | red key (`2` blue, `3` yellow)                    |
-| `a`    | red laser gate (`b` blue, `c` yellow)             |
-| `>`    | conveyor belt moving right (`<` moves left)       |
-| `-`    | one-way platform (go up through, stick on top)    |
-| `U`    | slime cannon                                      |
-| `V`    | stalactite (hangs from the ceiling)               |
-| `B`    | bat (just flies around)                           |
-| `K`    | mining machine (pickaxe hurts, smashes boxes)     |
-| `=`    | mine cart track (`H` is the cart)                 |
-| `G`    | glowing crystal (lights up dark levels)           |
-| `z`    | sand (waves wash over it)                         |
-| `Y`    | palm tree trunk (sticky)                          |
-| `F`    | palm fronds (a one-way platform)                  |
-| `Q`    | coconut (falls when you go under it)              |
-| `~`    | rope bridge (a one-way platform)                  |
-| `J`    | hammock (bounces you up high)                     |
-| `Z`    | crab                                              |
-| `$`    | treasure chest (worth 10 tokens)                  |
-| `q`    | quicksand (short stretch; you sink after 3 s)     |
-| `m`    | monkey (throws bananas)                           |
-| `s`    | snake (snaps down from the branch above)          |
-| `%`    | leafy trap (breaks as soon as you touch it)       |
-| `x`    | snake pit (ouch!)                                 |
-| `*`    | bouncy flower (bounces you up high)               |
-| `_`    | big leaf (tips over if you sit on it too long)    |
-| `A`    | stamping press (hangs from the ceiling)           |
-| `o`    | saw blade                                         |
-| `v`    | steam vent                                        |
-| `N`    | slime machine (slippery)                          |
-| `n`    | a slime machine's platform                        |
-| `!`    | lightning cloud (zaps straight down now and then) |
-| `@`    | sleeping cloud (a slime shot wakes it up)         |
-| `f`    | fluffy cloud (you sink through after 2 s)         |
-| `k`    | kite (the wind pulls it along)                    |
-| `0`    | black hole (pulls you in; the middle hurts)       |
-| `p`    | alien plant (chomps; a thrown moon rock stops it) |
-| `g`    | gravity switch (turns down into up)               |
-| `D`    | moon rock (bouncy; pick it up with the tongue)    |
-| `+`    | rocket booster (blasts you off)                   |
-| `h`    | chocolate river (ouch!)                           |
-| `t`    | sticky caramel (holds you still for 2.5 s)        |
-| `y`    | gumdrop (bounces you up high)                     |
-| `8`    | marshmallow (squishes, then springs you up)       |
-| `:`    | licorice rope (a column of them; slide down it)   |
-| `9`    | lollipop (lick it to stretch farther)             |
-| `i`    | ice cream scoop (a one-way platform that melts)   |
-| `j`    | gumball machine (shoots gumballs at you)          |
-| `\|`   | candy cane (swings from the top of its cell)      |
-| `w`    | sour candy cloud (rains sour drops)               |
-| `/`    | creaky floorboard (falls soon after you stick)    |
-| `&`    | spider web (holds you still for 2.5 s)            |
-| `[`    | spooky painting (just watches you)                |
-| `4`    | bouncy bed (bounces you up high)                  |
-| `}`    | data stream flowing right (`{` flows left)        |
-| `?`    | glitchy block (blinks off for a while)            |
-| `e`    | computer virus (crawls along, chases you)         |
-| `;`    | electric circuit wire (zaps now and then)         |
-| `(`    | robot arm (grabs you and tosses you away)         |
-| `"`    | welding torch (on a ceiling; showers sparks)      |
-| `5`    | patrol robot (its searchlight sets off the alarm) |
-| `]`    | alarm door (slams shut while the alarm is on)     |
-| `6`    | sniper robot (fires a laser bolt where you were)  |
-| `,`    | spring pad (launches you like a catapult)         |
-| `.`    | empty space                                       |
+| Letter  | What it is                                        |
+| ------- | ------------------------------------------------- |
+| `#`     | wall (sticky)                                     |
+| `I`     | ice (you can't stick to it)                       |
+| `L`     | lava (ouch!)                                      |
+| `W`     | water (ouch!)                                     |
+| `^`     | spikes (they just look cool)                      |
+| `S`     | where the slime starts                            |
+| `E`     | the exit door                                     |
+| `C`     | checkpoint                                        |
+| `T`     | token (more points)                               |
+| `P`     | power core (collect levels need all of them)      |
+| `r`     | laser shooting right (`l` left, `u` up, `d` down) |
+| `X`     | crumbling rock (falls apart 3 s after you stick)  |
+| `M`     | metal box (eat it with the tongue)                |
+| `O`     | crack in the ceiling that drops boulders          |
+| `1`     | red key (`2` blue, `3` yellow)                    |
+| `a`     | red laser gate (`b` blue, `c` yellow)             |
+| `>`     | conveyor belt moving right (`<` moves left)       |
+| `-`     | one-way platform (go up through, stick on top)    |
+| `U`     | slime cannon                                      |
+| `V`     | stalactite (hangs from the ceiling)               |
+| `B`     | bat (just flies around)                           |
+| `K`     | mining machine (pickaxe hurts, smashes boxes)     |
+| `=`     | mine cart track (`H` is the cart)                 |
+| `G`     | glowing crystal (lights up dark levels)           |
+| `z`     | sand (waves wash over it)                         |
+| `Y`     | palm tree trunk (sticky)                          |
+| `F`     | palm fronds (a one-way platform)                  |
+| `Q`     | coconut (falls when you go under it)              |
+| `~`     | rope bridge (a one-way platform)                  |
+| `J`     | hammock (bounces you up high)                     |
+| `Z`     | crab                                              |
+| `$`     | treasure chest (worth 10 tokens)                  |
+| `q`     | quicksand (short stretch; you sink after 3 s)     |
+| `m`     | monkey (throws bananas)                           |
+| `s`     | snake (snaps down from the branch above)          |
+| `%`     | leafy trap (breaks as soon as you touch it)       |
+| `x`     | snake pit (ouch!)                                 |
+| `*`     | bouncy flower (bounces you up high)               |
+| `_`     | big leaf (tips over if you sit on it too long)    |
+| `A`     | stamping press (hangs from the ceiling)           |
+| `o`     | saw blade                                         |
+| `v`     | steam vent                                        |
+| `N`     | slime machine (slippery)                          |
+| `n`     | a slime machine's platform                        |
+| `!`     | lightning cloud (zaps straight down now and then) |
+| `@`     | sleeping cloud (a slime shot wakes it up)         |
+| `f`     | fluffy cloud (you sink through after 2 s)         |
+| `k`     | kite (the wind pulls it along)                    |
+| `0`     | black hole (pulls you in; the middle hurts)       |
+| `p`     | alien plant (chomps; a thrown moon rock stops it) |
+| `g`     | gravity switch (turns down into up)               |
+| `D`     | moon rock (bouncy; pick it up with the tongue)    |
+| `+`     | rocket booster (blasts you off)                   |
+| `h`     | chocolate river (ouch!)                           |
+| `t`     | sticky caramel (holds you still for 2.5 s)        |
+| `y`     | gumdrop (bounces you up high)                     |
+| `8`     | marshmallow (squishes, then springs you up)       |
+| `:`     | licorice rope (a column of them; slide down it)   |
+| `9`     | lollipop (lick it to stretch farther)             |
+| `i`     | ice cream scoop (a one-way platform that melts)   |
+| `j`     | gumball machine (shoots gumballs at you)          |
+| `\|`    | candy cane (swings from the top of its cell)      |
+| `w`     | sour candy cloud (rains sour drops)               |
+| `/`     | creaky floorboard (falls soon after you stick)    |
+| `&`     | spider web (holds you still for 2.5 s)            |
+| `[`     | spooky painting (just watches you)                |
+| `4`     | bouncy bed (bounces you up high)                  |
+| `}`     | data stream flowing right (`{` flows left)        |
+| `?`     | glitchy block (blinks off for a while)            |
+| `e`     | computer virus (crawls along, chases you)         |
+| `;`     | electric circuit wire (zaps now and then)         |
+| `(`     | robot arm (grabs you and tosses you away)         |
+| `"`     | welding torch (on a ceiling; showers sparks)      |
+| `5`     | patrol robot (its searchlight sets off the alarm) |
+| `]`     | alarm door (slams shut while the alarm is on)     |
+| `6`     | sniper robot (fires a laser bolt where you were)  |
+| `,`     | spring pad (launches you like a catapult)         |
+| `7`     | jack-in-the-box (pops up and launches you)        |
+| `)`     | wind-up toy (marches back and forth; it hurts)    |
+| `` ` `` | spinning top (knocks you away, never hurts)       |
+| `.`     | empty space                                       |
 
 To put something inside metal boxes, add `boxItems` to the level, listing what's in each box in
 reading order, for example `boxItems: [null, 'token', 'key-blue', 'core', 'bomb']`. Add
@@ -314,6 +329,21 @@ column `to`; its path must be empty, with a floor under it). Boxer Bot is `boss:
 walks around in (its empty metal boxes come back after they're broken). A boss level can also
 have power cores and an exit door: then beating the boss gives you the last core, and you win by
 walking out of the door.
+
+Toy Box levels can have jack-in-the-boxes with `jacks: ['up', 'up-right']` (which way each `7`
+launches you, in reading order, like booster directions; the launch has to land you somewhere you
+can stick), towers of toy blocks with `towers: [{ at: [17, 13], height: 7, fall: 'right' }]` (the
+bottom block is at `at` and the rest stack up above it, in empty cells on a floor; bump it and it
+topples to the `fall` side, the bottom block stays, and the block `k` up lands `k` columns over, on
+top of whatever is there, so a tower next to a slippery plastic slide puts a block on each step),
+bouncy balls with `balls: [{ at: [9, 6], height: 4, dir: -1 }]` (it bounces `height` tiles high,
+3 by default, going right, or left with `dir: -1`; add `speed` to change how fast) and toy trains
+with `trains: [{ at: [11, 13], to: 32 }]` (it chugs back and forth along the floor between `at`
+and column `to`, 3 tiles long unless you add `length`; its track must be empty, with a floor
+under it). The giant teddy bear is an escape level's chaser:
+`chaser: { kind: 'bear', delay: 6, speed: 28 }` (it walks in from the left edge, `speed` pixels a
+second on average). Wind-up toys (`)`) march along their floor; the first one is a clockwork
+mouse, the next a tin soldier, and so on.
 
 Every row of a map must be the same length. Then run `npm test`: the tests play every level
 automatically and tell you if the exit or any token can't be reached.

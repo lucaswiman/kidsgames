@@ -1,6 +1,7 @@
 import { END_RADIUS, TILE } from './constants.js';
 import { dist, pointSegmentDist, segmentTouchesDeadly } from './collision.js';
 import { isSolidKind, outOfWorld, tileAt } from './level.js';
+import { bearHits, bearPosition } from './toys.js';
 
 const LASER_WARN_TIME = 0.5;
 const DEFAULT_LASER_TIMING = { on: 2, off: 2, offset: 0 };
@@ -55,6 +56,11 @@ export function chaserPosition(chaser, level, time) {
     const startY = level.pixelHeight + TILE;
     return { y: Math.max(chaser.stopY ?? -Infinity, startY - chaser.speed * t) };
   }
+  if (chaser.kind === 'bear') {
+    // The toy box's giant teddy bear, walked along by a kid's hand from the
+    // left edge (see bearPosition in toys.js). `x` is the front of its tummy.
+    return bearPosition(chaser, level, t);
+  }
   if (chaser.kind === 'wall') {
     // A wall of fire (the computer's firewall) sweeping sideways across the
     // whole level, from the left edge (dir 1) or the right edge (dir -1).
@@ -71,6 +77,9 @@ export function chaserPosition(chaser, level, time) {
 function pointHitByChaser(chaser, pos, p) {
   if (chaser.kind === 'rise') {
     return p.y + END_RADIUS * 0.5 > pos.y;
+  }
+  if (chaser.kind === 'bear') {
+    return bearHits(pos, p, END_RADIUS * 0.5);
   }
   if (chaser.kind === 'wall') {
     return pos.dir > 0 ? p.x - END_RADIUS * 0.5 < pos.x : p.x + END_RADIUS * 0.5 > pos.x;

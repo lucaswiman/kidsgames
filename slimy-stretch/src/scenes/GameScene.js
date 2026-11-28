@@ -52,6 +52,7 @@ import { ComputerStuff } from '../logic/computer.js';
 import { KingClaw } from '../logic/kingClaw.js';
 import { RobotsStuff } from '../logic/robots.js';
 import { BoxerBoss } from '../logic/boxerBoss.js';
+import { ToysStuff } from '../logic/toys.js';
 import { MegaSlime, parkSlime, shrinkBack, smashBlock, smashEnemies } from '../logic/megaSlime.js';
 import { SuperStretch } from '../logic/superStretch.js';
 import { SAFE_TIME } from '../logic/split.js';
@@ -74,6 +75,7 @@ import {
   drawBelt,
   drawBox,
   drawBridge,
+  drawCardboard,
   drawCrumble,
   drawFlower,
   drawHammock,
@@ -102,6 +104,7 @@ import {
   drawRobotsOver,
   drawRobotsTiles,
 } from '../render/robotsView.js';
+import { drawBear, drawToysBehind, drawToysOver, drawToysTiles } from '../render/toysView.js';
 import {
   makeButton,
   makeHoldButton,
@@ -157,6 +160,7 @@ export default class GameScene extends Phaser.Scene {
     this.haunted = new HauntedStuff(this.level, this.sky);
     this.computer = new ComputerStuff(this.level, this.sky);
     this.robots = new RobotsStuff(this.level, this.sky);
+    this.toys = new ToysStuff(this.level, this.sky);
     this.isBoss = this.def.type === 'boss';
 
     drawBackground(this, this.theme);
@@ -752,6 +756,7 @@ export default class GameScene extends Phaser.Scene {
       const hauntedHit = this.haunted.update(dt, this.slime);
       const computerHit = this.computer.update(dt, this.slime, this.time_);
       const robotsHit = this.robots.update(dt, this.slime, this.time_);
+      const toysHit = this.toys.update(dt, this.slime, this.time_);
       this.superStretch.update(dt, this.level, this.slime);
       this.updateSuperButton();
       this.updateMegaButton();
@@ -766,6 +771,7 @@ export default class GameScene extends Phaser.Scene {
       this.playHauntedSounds();
       this.playComputerSounds();
       this.playRobotsSounds();
+      this.playToysSounds(toysHit);
       this.updateBigMachine(dt);
       this.playIslandSounds();
       this.playJungleSounds();
@@ -795,6 +801,7 @@ export default class GameScene extends Phaser.Scene {
           hauntedHit ||
           computerHit ||
           robotsHit ||
+          toysHit ||
           this.bossHurtSlime;
       this.updateSplit(dt, !hurt);
       if (this.mega.active) {
@@ -804,6 +811,9 @@ export default class GameScene extends Phaser.Scene {
       } else if (canyonHit === 'boulder') {
         this.startCrush();
       } else if (hurt && this.status === 'playing') {
+        if (hazard === 'chaser' && this.chaser.kind === 'bear') {
+          this.showBanner('SQUISH! The giant teddy bear got you!', 1800);
+        }
         this.hurtSlime();
         if (this.kingClaw && this.kingClaw.sendBack) {
           // After a chomp, King Claw spits you back out at the start.
@@ -1581,10 +1591,11 @@ export default class GameScene extends Phaser.Scene {
     const chaser = this.chaser;
     if (pieces.copies.length && pieces.loseCopies(c => this.pieceHurt(c.slime, true))) {
       sfx.poof();
-      this.showBanner(
-        chaser ? 'Poof! The firewall deleted the old you.' : 'Poof! The old you is gone.',
-        1800
-      );
+      const poof = {
+        wall: 'Poof! The firewall deleted the old you.',
+        bear: 'Squish! The teddy bear squashed the old you.',
+      };
+      this.showBanner((chaser && poof[chaser.kind]) || 'Poof! The old you is gone.', 1800);
       this.syncSlimeViews();
     }
     if (this.safeTime > 0) {
@@ -1895,6 +1906,62 @@ export default class GameScene extends Phaser.Scene {
     }
   }
 
+  /** Sounds and hints for the toy box. `hurt` is what (if anything) in it hurt you. */
+  playToysSounds(hurt) {
+    const cam = this.cameras.main;
+    const near = e => Math.abs(e.x - cam.midPoint.x) < GAME_WIDTH * 0.7;
+    if (hurt === 'windup') {
+      this.hintOnce('windup', 'Ouch! Wind-up toys hurt. Hop over them!', 2000);
+    } else if (hurt === 'blocks') {
+      this.hintOnce('blocks', 'Bonk! Stay out of the way of falling blocks.', 2000);
+    } else if (hurt === 'train') {
+      this.hintOnce('train', "Toot toot! Don't stand in front of the train. Ride on top!", 2200);
+    }
+    for (const e of this.toys.takeEvents()) {
+      if (e.type === 'jackPop') {
+        // The finger that was dragging doesn't count any more.
+        this.activePointer = null;
+        sfx.jackPop();
+        this.cameras.main.shake(120, 0.005);
+        this.hintOnce('jack', 'POP! goes the jack-in-the-box!', 1600);
+      } else if (e.type === 'topBump' || e.type === 'ballBump') {
+        this.activePointer = null;
+        if (e.type === 'topBump') {
+          sfx.topBump();
+          this.hintOnce('top', 'Whee! The spinning top flung you off. (It never hurts.)', 2000);
+        } else {
+          sfx.ballBump();
+          this.hintOnce('ball', 'BONK! Bouncy balls knock you away. (They never hurt.)', 2000);
+        }
+      } else if (e.type === 'ballBounce' && near(e)) {
+        sfx.ballBounce();
+      } else if (e.type === 'windupStop' && near(e)) {
+        sfx.windDown();
+      } else if (e.type === 'windupGo' && near(e)) {
+        sfx.windup();
+      } else if (e.type === 'topple') {
+        sfx.wobble();
+        this.hintOnce('topple', 'TIMBER! The tower is falling over!', 1600);
+      } else if (e.type === 'crash') {
+        sfx.blockCrash();
+        this.cameras.main.shake(200, 0.008);
+      } else if (e.type === 'trainGo' && near(e)) {
+        sfx.trainWhistle();
+      }
+    }
+    // THUMP... THUMP... the giant teddy bear's footsteps, once it's close.
+    if (this.chaser && this.chaser.kind === 'bear') {
+      const pos = chaserPosition(this.chaser, this.level, this.time_);
+      const step = Math.floor(pos.step);
+      const close = cam.midPoint.x - pos.x < GAME_WIDTH;
+      if (this.time_ > (this.chaser.delay || 0) && step !== this.bearStep && close) {
+        sfx.bearStep();
+        this.cameras.main.shake(120, 0.004);
+      }
+      this.bearStep = step;
+    }
+  }
+
   playCandySounds() {
     for (const e of this.candy.takeEvents()) {
       if (e.type === 'caramel') {
@@ -2201,6 +2268,7 @@ export default class GameScene extends Phaser.Scene {
     this.haunted.resetAfterDeath();
     this.computer.resetAfterDeath();
     this.robots.resetAfterDeath();
+    this.toys.resetAfterDeath();
     this.superStretch.cancel();
     this.superArmed = false;
     if (this.superButton) {
@@ -2406,6 +2474,7 @@ export default class GameScene extends Phaser.Scene {
     drawHauntedTiles(this.dynGfx, this.haunted, this.clock);
     drawComputerTiles(this.dynGfx, this.computer, this.clock);
     drawRobotsTiles(this.dynGfx, this.robots, this.clock);
+    drawToysTiles(this.dynGfx, this.toys, this.clock);
     if (this.kingClaw) {
       drawIcedWalls(this.dynGfx, this.kingClaw);
     }
@@ -2421,6 +2490,7 @@ export default class GameScene extends Phaser.Scene {
     drawHauntedBehind(fx, this.haunted, this.jungle, this.sky, this.clock);
     drawComputerBehind(fx, this.computer, this.clock);
     drawRobotsBehind(fx, this.robots, this.clock);
+    drawToysBehind(fx, this.toys, this.clock);
     this.drawLasers(fx);
     this.drawGates(fx);
     this.drawTongue(fx);
@@ -2443,6 +2513,7 @@ export default class GameScene extends Phaser.Scene {
     drawHauntedOver(over, this.haunted, this.slime);
     drawComputerOver(over, this.computer, this.clock);
     drawRobotsOver(over, this.robots, this.clock);
+    drawToysOver(over, this.toys, this.clock);
     if (this.kingClaw) {
       drawKingClaw(over, this.kingClaw, this.clock, this.bossBar);
     }
@@ -3170,16 +3241,18 @@ export default class GameScene extends Phaser.Scene {
     }
     this.drawSwingTiles(g);
     this.drawJungleTiles(g);
+    // (In the toy box, crumbling rocks are flimsy cardboard boxes.)
+    const crumble = this.themeName === 'toys' ? drawCardboard : drawCrumble;
     for (const c of this.canyon.crumbles) {
       const x = c.col * TILE;
       const y = c.row * TILE;
       if (c.state === 'solid') {
-        drawCrumble(g, x, y);
+        crumble(g, x, y);
       } else if (c.state === 'shaking') {
-        drawCrumble(g, x, y, 2 + (3 - c.timer) * 2);
+        crumble(g, x, y, 2 + (3 - c.timer) * 2);
       } else if (c.timer < 1) {
         // Fading back in just before it grows back.
-        drawCrumble(g, x, y, 0, 0.35 * (1 - c.timer));
+        crumble(g, x, y, 0, 0.35 * (1 - c.timer));
       }
     }
     this.canyon.boxes.forEach((b, i) => {
@@ -3451,6 +3524,8 @@ export default class GameScene extends Phaser.Scene {
       }
     } else if (this.chaser.kind === 'wall') {
       drawFirewall(g, pos, this.level, cam, this.clock);
+    } else if (this.chaser.kind === 'bear') {
+      drawBear(g, pos, this.level, cam, this.clock);
     } else {
       // A big rolling snowball.
       const angle = (pos.x / pos.radius) % (Math.PI * 2);

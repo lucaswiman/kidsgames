@@ -80,6 +80,10 @@ export function drawRobotsBehind(g, robots, clock) {
 /** Little lights blinking on the control panels in the background. */
 function drawPanelLights(g, robots, clock) {
   const level = robots.level;
+  if (level.def.world !== 'robots') {
+    // (They're only on the walls of the robot factory.)
+    return;
+  }
   const colors = [0x3affa0, 0xffd23a, 0xff5a3a, 0x5ad2ff];
   for (let row = 1; row < level.height - 1; row += 3) {
     for (let col = 1; col < level.width - 1; col += 4) {

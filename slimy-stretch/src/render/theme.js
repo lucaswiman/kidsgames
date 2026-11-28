@@ -156,6 +156,17 @@ export const THEMES = {
     fluidTop: 0xffd040,
     text: '#ffffff',
   },
+  toys: {
+    skyTop: 0xf6dcae,
+    skyBottom: 0xe2b47a,
+    grid: null,
+    wall: 0xe8443a,
+    wallDark: 0x9a2a22,
+    wallLight: 0xffb0a0,
+    fluid: 0x2f8fff,
+    fluidTop: 0x9fd2ff,
+    text: '#ffffff',
+  },
   canyon: {
     skyTop: 0x5fa8e0,
     skyBottom: 0xf6c98a,
@@ -305,6 +316,8 @@ export function drawBackdrop(scene, level, theme, themeName) {
     drawComputerBackdrop(g, level);
   } else if (themeName === 'robots') {
     drawRobotsBackdrop(g, level);
+  } else if (themeName === 'toys') {
+    drawToysBackdrop(g, level);
   } else if (themeName === 'canyon') {
     // Far-away flat-topped mesas.
     g.fillStyle(0xb85a36, 0.35);
@@ -813,6 +826,230 @@ function drawRobotsBackdrop(g, level) {
   }
 }
 
+/**
+ * The toy box, seen by a TINY slime: the inside of a giant wooden toy box,
+ * with gigantic toys leaning against its walls (crayons taller than the whole
+ * screen, alphabet blocks, a rubber duck, a marble the size of a house), and
+ * light pouring in over the rim where the lid is open.
+ */
+function drawToysBackdrop(g, level) {
+  const w = level.pixelWidth;
+  const h = level.pixelHeight;
+  // Huge wooden planks, with the grain running along them.
+  for (let y = 0, i = 0; y < h; y += 150, i++) {
+    g.fillStyle(i % 2 ? 0xd9a868 : 0xe4b778, 0.55);
+    g.fillRect(0, y, w, 146);
+    g.fillStyle(0x9a6a3a, 0.35);
+    g.fillRect(0, y + 146, w, 4);
+    g.lineStyle(2, 0xb5824a, 0.3);
+    for (let x = 0; x < w; x += 220) {
+      const k = hash(x, i);
+      g.beginPath();
+      g.moveTo(x, y + 40 + k * 60);
+      g.lineTo(x + 90, y + 34 + k * 60);
+      g.lineTo(x + 200, y + 46 + k * 50);
+      g.strokePath();
+    }
+  }
+  // Light pouring in over the rim of the box.
+  g.fillStyle(0xfff6d8, 0.35);
+  g.fillRect(0, 0, w, 70);
+  g.fillStyle(0xfff6d8, 0.15);
+  g.fillRect(0, 70, w, 80);
+  // Gigantic toys leaning against the walls of the box, far behind.
+  const crayons = [0xe8443a, 0x3a7be8, 0x4cbb5a, 0xf4c430, 0x9a5ae0];
+  for (let x = 140, i = 0; x < w; x += 700, i++) {
+    // A crayon taller than the whole level, leaning over.
+    const color = crayons[i % crayons.length];
+    const lean = 70 + hash(x, 2) * 60;
+    const top = 40 + hash(x, 3) * 80;
+    g.fillStyle(color, 0.35);
+    g.fillPoints(
+      [
+        { x, y: h },
+        { x: x + 90, y: h },
+        { x: x + 90 + lean, y: top + 90 },
+        { x: x + lean, y: top + 90 },
+      ],
+      true
+    );
+    g.fillTriangle(x + lean, top + 90, x + 90 + lean, top + 90, x + 45 + lean, top);
+    g.fillStyle(0x000000, 0.12);
+    const band = t => ({ x: x + lean * t, y: h - (h - top - 90) * t });
+    for (const t of [0.15, 0.2, 0.75, 0.8]) {
+      const p = band(t);
+      g.fillRect(p.x, p.y - 10, 90, 20);
+    }
+  }
+  for (let x = 480, i = 0; x < w; x += 900, i++) {
+    // A stack of giant alphabet blocks.
+    const size = 3 * TILE;
+    const colors = [0x3a7be8, 0xf4c430, 0x4cbb5a, 0xe8443a];
+    for (let k = 0; k < 3; k++) {
+      const bx = x + (k % 2) * 30 - 15;
+      const by = h - (k + 1) * size;
+      g.fillStyle(colors[(i + k) % colors.length], 0.28);
+      g.fillRect(bx, by, size, size);
+      g.lineStyle(10, 0xffffff, 0.18);
+      g.strokeRect(bx + 14, by + 14, size - 28, size - 28);
+    }
+  }
+  for (let x = 820, i = 0; x < w; x += 1300, i++) {
+    if (i % 2 === 0) {
+      // A rubber duck as big as a house.
+      const y = h - 200;
+      g.fillStyle(0xffd23a, 0.3);
+      g.fillEllipse(x, y + 60, 300, 170);
+      g.fillCircle(x + 90, y - 50, 80);
+      g.fillStyle(0xff8a1a, 0.35);
+      g.fillEllipse(x + 175, y - 40, 70, 30);
+      g.fillStyle(0x000000, 0.2);
+      g.fillCircle(x + 110, y - 70, 10);
+    } else {
+      // A marble you could live inside.
+      const y = h - 180;
+      g.fillStyle(0x5ad2ff, 0.2);
+      g.fillCircle(x, y, 170);
+      g.lineStyle(26, 0xe8443a, 0.18);
+      g.beginPath();
+      g.arc(x, y, 90, 0.4, 2.6);
+      g.strokePath();
+      g.fillStyle(0xffffff, 0.25);
+      g.fillCircle(x - 60, y - 70, 30);
+    }
+  }
+}
+
+/** A few letters for giant alphabet blocks, as strokes in a 1 by 1 box. */
+const TOY_LETTERS = {
+  A: [
+    [0, 1, 0.5, 0],
+    [0.5, 0, 1, 1],
+    [0.22, 0.62, 0.78, 0.62],
+  ],
+  E: [
+    [0.1, 0, 0.1, 1],
+    [0.1, 0, 0.9, 0],
+    [0.1, 0.5, 0.75, 0.5],
+    [0.1, 1, 0.9, 1],
+  ],
+  H: [
+    [0.1, 0, 0.1, 1],
+    [0.9, 0, 0.9, 1],
+    [0.1, 0.5, 0.9, 0.5],
+  ],
+  K: [
+    [0.15, 0, 0.15, 1],
+    [0.15, 0.55, 0.9, 0],
+    [0.38, 0.38, 0.9, 1],
+  ],
+  T: [
+    [0, 0, 1, 0],
+    [0.5, 0, 0.5, 1],
+  ],
+  X: [
+    [0.05, 0, 0.95, 1],
+    [0.95, 0, 0.05, 1],
+  ],
+  Z: [
+    [0.05, 0, 0.95, 0],
+    [0.95, 0, 0.05, 1],
+    [0.05, 1, 0.95, 1],
+  ],
+};
+const TOY_LETTER_KEYS = Object.keys(TOY_LETTERS);
+export const TOY_COLORS = [0xe8443a, 0x3a7be8, 0xf4c430, 0x4cbb5a, 0xf08a2a, 0x9a5ae0];
+
+/** Draw a letter (from TOY_LETTERS, or 'B'/'C'/'O') `size` tall, with its middle at (cx, cy). */
+export function drawToyLetter(g, letter, cx, cy, size, color, thick, alpha = 1) {
+  const half = size / 2;
+  g.lineStyle(thick, color, alpha);
+  if (letter === 'C' || letter === 'O') {
+    g.beginPath();
+    g.arc(cx, cy, half * 0.85, letter === 'C' ? 0.8 : 0, letter === 'C' ? Math.PI * 2 - 0.8 : 7);
+    g.strokePath();
+    return;
+  }
+  if (letter === 'B') {
+    g.lineBetween(cx - half * 0.6, cy - half, cx - half * 0.6, cy + half);
+    for (const dy of [-0.5, 0.5]) {
+      g.beginPath();
+      g.arc(cx - half * 0.1, cy + dy * half, half * 0.5, -Math.PI / 2, Math.PI / 2);
+      g.strokePath();
+      g.lineBetween(
+        cx - half * 0.6,
+        cy + (dy - 0.5) * half,
+        cx - half * 0.1,
+        cy + (dy - 0.5) * half
+      );
+    }
+    g.lineBetween(cx - half * 0.6, cy + half, cx - half * 0.1, cy + half);
+    return;
+  }
+  for (const [x0, y0, x1, y1] of TOY_LETTERS[letter] || TOY_LETTERS.A) {
+    g.lineBetween(
+      cx - half + x0 * size,
+      cy - half + y0 * size,
+      cx - half + x1 * size,
+      cy - half + y1 * size
+    );
+  }
+}
+
+/** Which letter goes on a toy block (so the same block always shows the same one). */
+function toyLetter(a, b) {
+  const all = ['A', 'B', 'C', ...TOY_LETTER_KEYS.filter(k => k !== 'A')];
+  return all[(a * 5 + b * 3 + (a >> 1) * 7) % all.length];
+}
+
+/** Is this wall tile part of the toy box itself (its sides, rim and carpet floor)? */
+function isToyBoxEdge(level, col, row) {
+  return col === 0 || row === 0 || col === level.width - 1 || row === level.height - 1;
+}
+
+/**
+ * Giant alphabet blocks get their letters after all the tiles are drawn, so
+ * the next tile over doesn't paint over half of the letter. Each block is
+ * 2 tiles by 2 tiles; only whole ones get a letter.
+ */
+function drawToyBlockLetters(g, level) {
+  const isBlock = (c, r) =>
+    tileAt(level, c, r) === TileKind.WALL &&
+    r < level.height &&
+    c < level.width &&
+    !isToyBoxEdge(level, c, r);
+  for (let row = 0; row < level.height; row += 2) {
+    for (let col = 0; col < level.width; col += 2) {
+      if (isBlock(col, row) && isBlock(col + 1, row) && isBlock(col, row + 1)) {
+        if (!isBlock(col + 1, row + 1)) {
+          continue;
+        }
+        const k = Math.floor(hash(col >> 1, row >> 1) * TOY_COLORS.length);
+        const letterColor = TOY_COLORS[(k + 2) % TOY_COLORS.length];
+        drawToyLetter(
+          g,
+          toyLetter(col, row),
+          (col + 1) * TILE,
+          (row + 1) * TILE,
+          52,
+          0xffffff,
+          12,
+          0.9
+        );
+        drawToyLetter(
+          g,
+          toyLetter(col, row),
+          (col + 1) * TILE,
+          (row + 1) * TILE,
+          52,
+          letterColor,
+          7
+        );
+      }
+    }
+  }
+}
+
 function isOpen(level, col, row) {
   const k = tileAt(level, col, row);
   return k !== TileKind.WALL && k !== TileKind.ICE && k !== TileKind.EMITTER;
@@ -840,6 +1077,16 @@ export function drawTiles(scene, level, theme, themeName) {
           g.fillRect(x, y, TILE, TILE);
           g.lineStyle(3, 0xffffff, 0.7);
           g.lineBetween(x + 6, y + TILE - 12, x + TILE - 12, y + 6);
+        } else if (themeName === 'toys') {
+          // Shiny smooth plastic, too slippery to stick to.
+          g.fillStyle(0xf6f0ff, 1);
+          g.fillRect(x, y, TILE, TILE);
+          g.fillStyle(0xd8ccf0, 1);
+          g.fillRect(x, y + TILE - 8, TILE, 8);
+          g.lineStyle(4, 0xffffff, 0.9);
+          g.lineBetween(x + 8, y + TILE - 14, x + TILE - 14, y + 8);
+          g.lineStyle(2, 0xb8a8dc, 1);
+          g.strokeRect(x + 1, y + 1, TILE - 2, TILE - 2);
         } else if (themeName === 'computer') {
           // Slippery glass, like a screen.
           g.fillStyle(0x0a2a4a, 0.45);
@@ -848,7 +1095,7 @@ export function drawTiles(scene, level, theme, themeName) {
           g.lineBetween(x + 8, y + TILE - 10, x + TILE - 10, y + 8);
         }
       } else if (kind === TileKind.SPIKES) {
-        drawSpikes(g, level, col, row, x, y);
+        drawSpikes(g, level, col, row, x, y, themeName);
       } else if (kind === TileKind.PLATFORM) {
         drawPlatform(g, x, y);
       } else if (kind === TileKind.SAND) {
@@ -872,6 +1119,9 @@ export function drawTiles(scene, level, theme, themeName) {
         g.strokeRect(x + 4, y + 4, TILE - 8, TILE - 8);
       }
     }
+  }
+  if (themeName === 'toys') {
+    drawToyBlockLetters(g, level);
   }
   return g;
 }
@@ -1085,6 +1335,8 @@ function drawWall(g, level, theme, themeName, col, row, x, y) {
       g.fillStyle(0x5ad2ff, 1);
       g.fillRect(x + 4, y + 2, TILE - 8, 2);
     }
+  } else if (themeName === 'toys') {
+    drawToyWall(g, level, col, row, x, y);
   } else if (themeName === 'haunted') {
     // Old stone blocks, polished wooden floors on top and dark trim along
     // the ceilings.
@@ -1154,7 +1406,105 @@ export function drawIce(g, x, y) {
   g.strokeRect(x + 1, y + 1, TILE - 2, TILE - 2);
 }
 
-function drawSpikes(g, level, col, row, x, y) {
+/**
+ * Toy box walls. The bottom of the box is a fuzzy carpet, its sides and rim
+ * are giant wooden planks, and everything else is giant alphabet blocks (each
+ * one 2 tiles by 2 tiles, with a letter drawn on later).
+ */
+function drawToyWall(g, level, col, row, x, y) {
+  const wallAt = (c, r) => tileAt(level, c, r) === TileKind.WALL;
+  const openUp = isOpen(level, col, row - 1);
+  if (row === level.height - 1 || (openUp && row >= level.height - 2 && wallAt(col, row + 1))) {
+    // A fuzzy carpet, with a pattern woven in.
+    g.fillStyle(0x3a5ac8, 1);
+    g.fillRect(x, y, TILE, TILE);
+    g.fillStyle(0xf4c430, 0.8);
+    for (let i = 0; i < 2; i++) {
+      const cx = x + 12 + i * 24;
+      g.fillTriangle(cx - 8, y + 30, cx + 8, y + 30, cx, y + 18);
+    }
+    g.fillStyle(0xe8443a, 1);
+    g.fillRect(x, y + 38, TILE, 4);
+    if (openUp) {
+      // Fuzz on top.
+      g.fillStyle(0x5a7ae8, 1);
+      g.fillRect(x, y, TILE, 8);
+      for (let i = 2; i < TILE; i += 6) {
+        g.fillRect(x + i, y - 3 - hash(col + i, row) * 3, 3, 6);
+      }
+    }
+    return;
+  }
+  if (isToyBoxEdge(level, col, row)) {
+    // The toy box's big wooden planks, with painted stripes along the rim.
+    g.fillStyle(0xc8874a, 1);
+    g.fillRect(x, y, TILE, TILE);
+    g.lineStyle(2, 0x8a5428, 0.6);
+    g.lineBetween(x + 6, y + 14 + hash(col, row) * 10, x + TILE - 6, y + 16 + hash(row, col) * 10);
+    g.lineBetween(x + 4, y + 34, x + TILE - 10, y + 32 + hash(col + 2, row) * 6);
+    g.fillStyle(0x8a5428, 1);
+    if (row === 0) {
+      g.fillRect(x, y + TILE - 10, TILE, 4);
+      g.fillStyle(0xf4c430, 1);
+      g.fillRect(x, y + TILE - 6, TILE, 6);
+    } else {
+      g.fillRect(col === 0 ? x + TILE - 6 : x, y, 6, TILE);
+    }
+    g.fillStyle(0x5a3418, 1);
+    g.fillCircle(x + TILE / 2, y + TILE / 2, 3);
+    return;
+  }
+  // A giant alphabet block: each block is 2 by 2 tiles, in its own color.
+  const gc = col >> 1;
+  const gr = row >> 1;
+  const color = TOY_COLORS[Math.floor(hash(gc, gr) * TOY_COLORS.length)];
+  const same = (c, r) => wallAt(c, r) && c >> 1 === gc && r >> 1 === gr;
+  g.fillStyle(color, 1);
+  g.fillRect(x, y, TILE, TILE);
+  // A light bevel on the top and left edges of each block, a dark one bottom and right.
+  g.fillStyle(0xffffff, 0.35);
+  if (!same(col, row - 1)) {
+    g.fillRect(x, y, TILE, 6);
+  }
+  if (!same(col - 1, row)) {
+    g.fillRect(x, y, 6, TILE);
+  }
+  g.fillStyle(0x000000, 0.25);
+  if (!same(col, row + 1)) {
+    g.fillRect(x, y + TILE - 6, TILE, 6);
+  }
+  if (!same(col + 1, row)) {
+    g.fillRect(x + TILE - 6, y, 6, TILE);
+  }
+}
+
+/** Jacks (the little metal toys you play with a ball), as big as the slime. */
+function drawToyJacks(g, col, row, x, y) {
+  for (let i = 0; i < 2; i++) {
+    const cx = x + 13 + i * 22;
+    const cy = y + TILE - 12 - (i % 2) * 6;
+    const spin = hash(col + i, row) * Math.PI;
+    g.lineStyle(4, 0x8a96a8, 1);
+    for (let k = 0; k < 3; k++) {
+      const a = spin + (k * Math.PI) / 3;
+      const dx = Math.cos(a) * 11;
+      const dy = Math.sin(a) * 11;
+      g.lineBetween(cx - dx, cy - dy, cx + dx, cy + dy);
+      g.fillStyle(0xd0d8e4, 1);
+      g.fillCircle(cx + dx, cy + dy, 3.5);
+      g.fillCircle(cx - dx, cy - dy, 3.5);
+    }
+    g.fillStyle(0xe8443a, 1);
+    g.fillCircle(cx, cy, 3);
+  }
+}
+
+function drawSpikes(g, level, col, row, x, y, themeName) {
+  if (themeName === 'toys') {
+    // In the toy box, spikes are just toy jacks lying around (still harmless).
+    drawToyJacks(g, col, row, x, y);
+    return;
+  }
   // Point away from whatever they're attached to.
   const onCeiling = !isOpen(level, col, row - 1) && isOpen(level, col, row + 1);
   g.fillStyle(0xb0b8c8, 1);
@@ -1464,6 +1814,37 @@ export function drawFluids(g, level, time) {
         g.lineBetween(sx - 10, y + wave + 16, sx + 4, y + wave + 20);
       }
     }
+  }
+}
+
+/**
+ * The toy box's crumbling blocks are flimsy cardboard boxes: `shake` jiggles
+ * one while it's tearing apart (rips open in it as it goes).
+ */
+export function drawCardboard(g, x, y, shake = 0, alpha = 1) {
+  const dx = shake ? (Math.random() - 0.5) * shake : 0;
+  const dy = shake ? (Math.random() - 0.5) * shake : 0;
+  const left = x + dx;
+  const top = y + dy;
+  g.fillStyle(0xc89a62, alpha);
+  g.fillRect(left, top, TILE, TILE);
+  g.fillStyle(0xa87a44, alpha);
+  g.fillRect(left, top + TILE - 5, TILE, 5);
+  // Packing tape across the top.
+  g.fillStyle(0xe8d8b0, alpha * 0.9);
+  g.fillRect(left + TILE / 2 - 5, top, 10, TILE);
+  g.lineStyle(2, 0x7a5430, alpha);
+  g.strokeRect(left + 1, top + 1, TILE - 2, TILE - 2);
+  // An arrow saying "this way up".
+  g.fillStyle(0x5a3a1e, alpha * 0.7);
+  g.fillTriangle(left + 10, top + 18, left + 16, top + 10, left + 22, top + 18);
+  g.fillRect(left + 14, top + 18, 4, 10);
+  if (shake) {
+    // Ripping apart!
+    g.lineStyle(3, 0x3a2410, alpha);
+    g.lineBetween(left + 6, top + 8, left + 20, top + 26);
+    g.lineBetween(left + 20, top + 26, left + 12, top + 42);
+    g.lineBetween(left + 30, top + 6, left + 40, top + 30);
   }
 }
 

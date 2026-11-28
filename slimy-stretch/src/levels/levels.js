@@ -17,6 +17,9 @@
 //         'wall' = the computer's firewall, a wall of fire sweeping sideways across the
 //         whole level: { kind: 'wall', dir: 1, delay, speed } (dir 1 comes in from the
 //         left edge, -1 from the right; speed in pixels per second)
+//         'bear' = the toy box's GIANT teddy bear, as tall as the whole level, that a
+//         kid's hand walks in from the left edge one step at a time: { kind: 'bear',
+//         delay, speed } (speed is how far it goes each second, on average)
 // wind:   gusts that push the end you're dragging: { every, gust, strength, dir }
 //         (a gust every `every` seconds, lasting `gust` seconds; dir 1 = right, -1 = left).
 //         The wind also pulls kites (k) along; they sink slowly while it's calm.
@@ -120,6 +123,23 @@
 // helpers: robot helpers { at: [col, row], to, speed } that walk back and forth along the
 //         floor between `at` and column `to` (speed default 50). Stick to the top of one and
 //         it carries you along. Their path must be empty, with a floor under it.
+// jacks:  which way each jack-in-the-box (7, in reading order) launches you, like boosters
+//         (default 'up'). A launch must land you somewhere you can stick.
+// towers: towers of toy blocks { at: [col, row], height, fall } standing `height` blocks
+//         tall (default 4) up from their bottom block at `at`, in cells that are empty in the
+//         map, on a floor. They're solid but not sticky. Bump one and it topples over to its
+//         `fall` side ('left' or 'right', default 'right'; draw it leaning that way): the
+//         bottom block stays, and the k-th block above it lands k columns over, on top of
+//         whatever is there. Falling blocks hurt; landed ones are sticky blocks, and stay
+//         toppled even after you die. They must never bury anything.
+// balls:  bouncy balls { at: [col, row], height, dir, speed } that bounce `height` tiles high
+//         (default 3) off every floor, going right (dir 1, the default) or left (dir -1) at
+//         `speed` (default 90) and bouncing off walls. They knock you away, but never hurt.
+// trains: toy trains { at: [col, row], to, length, speed } that chug back and forth along a
+//         track on the floor between `at` (where the back of the train starts) and column
+//         `to` (`length` tiles long, default 3; speed default 75). Ride on the roof; standing
+//         in front of one while it's moving, you get run over. The whole track must be empty,
+//         with a floor under it.
 
 export const WORLDS = [
   { id: 'lab', name: 'The Lab', theme: 'lab' },
@@ -137,6 +157,7 @@ export const WORLDS = [
   { id: 'haunted', name: 'The Haunted House', theme: 'haunted' },
   { id: 'computer', name: 'Inside the Computer', theme: 'computer' },
   { id: 'robots', name: 'The Robot Factory', theme: 'robots' },
+  { id: 'toys', name: 'The Toy Box', theme: 'toys' },
 ];
 
 export const LEVELS = [
@@ -1892,6 +1913,128 @@ export const LEVELS = [
       'I.S..........,.C.......M.......R.......M....E#',
       '#>>>>>>>>>>>>######....M...............M.....#',
       '##############################################',
+    ],
+  },
+  // ------------------------------------------------------------- THE TOY BOX
+  {
+    id: '16-1',
+    world: 'toys',
+    name: "Child's Play",
+    type: 'normal',
+    hint: 'Wind-up toys hurt, so hop over them! Spinning tops just bump you. Touch the jack-in-the-box: POP!',
+    // The jack-in-the-box is the only way out of the shiny plastic toy box you start in.
+    jacks: ['up'],
+    map: [
+      '########################################',
+      '#......................................#',
+      '#.....T................................#',
+      '#......................................#',
+      '#......................................#',
+      '#............##........................#',
+      'IIIIIIIIIIII....II######...............#',
+      'I................I######...............#',
+      'I................I######.........T.....#',
+      'I......T.........I######...............#',
+      'I..--..---.......I######..----.........#',
+      'I................I######...............#',
+      'I.S..)....`..7...I######.....)...`..E..#',
+      '########################################',
+    ],
+  },
+  {
+    id: '16-2',
+    world: 'toys',
+    name: 'Block Party',
+    type: 'normal',
+    hint: 'Bump a tower of blocks and it topples over the way it leans. Stay out of the way, then climb the blocks! Bouncy balls just knock you away.',
+    // The tower at the bottom of the slippery plastic slide falls onto it, one block on each step.
+    towers: [
+      { at: [17, 13], height: 7, fall: 'right' },
+      { at: [37, 13], height: 4, fall: 'left' },
+    ],
+    balls: [
+      { at: [9, 6], height: 4 },
+      { at: [34, 5], height: 5, dir: -1 },
+    ],
+    map: [
+      '##########IIIIIIIIIIIIIIIII#################',
+      '#..........................................#',
+      '#....T.....................................#',
+      '#..........................................#',
+      '#.......................................T..#',
+      '#.........................T................#',
+      '#..........................................#',
+      '#..........................................#',
+      '#.....T................I######.............#',
+      '#.....................II######.............#',
+      '#..----..............III######.............#',
+      '#...................IIII######.............#',
+      '#..................IIIII######.............#',
+      '#.S...............IIIIII######...........E.#',
+      '############################################',
+    ],
+  },
+  {
+    id: '16-3',
+    world: 'toys',
+    name: 'Off the Rails',
+    type: 'normal',
+    hint: "All aboard! Ride on the toy train's roof across the shiny plastic floor, but don't get run over!",
+    // The only way across the slippery plastic floor...
+    trains: [{ at: [11, 13], to: 32 }],
+    // ...and the only way up to the door.
+    jacks: ['up'],
+    towers: [{ at: [38, 13], height: 4, fall: 'right' }],
+    // (It bounces too low to get over the bumper and into the train's way.)
+    balls: [{ at: [5, 8], height: 1.5 }],
+    map: [
+      '##########IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
+      '#..............................................I',
+      '#..............................................I',
+      '#...T..........................................I',
+      '#..............................................I',
+      '#............................................E.I',
+      '#..........................................####I',
+      '#..............................................I',
+      '#..............................................I',
+      '#....................................T.........I',
+      '#............T.................................I',
+      '#..............................................I',
+      '#.........#....................................I',
+      '#.S...`...#........................#........7).I',
+      '###########IIIIIIIIIIIIIIIIIIIIIIII#############',
+    ],
+  },
+  {
+    id: '16-4',
+    world: 'toys',
+    name: 'Grin and Bear It',
+    type: 'escape',
+    hint: "Uh oh, playtime! A giant hand is walking a GIANT teddy bear after you. Don't let it squish you: run for the door!",
+    chaser: { kind: 'bear', delay: 6, speed: 28 },
+    // The tower falls onto the plastic slide, one block on each step...
+    towers: [{ at: [13, 12], height: 5, fall: 'right' }],
+    // ...and the jack-in-the-box gets you over the tall plastic wall.
+    jacks: ['up'],
+    balls: [
+      { at: [31, 3], height: 4 },
+      { at: [58, 4], height: 4, dir: -1 },
+    ],
+    map: [
+      '########IIIIIIIIIIIIIIIII#############IIIIIIIIIIIII#############',
+      '#..............................................................#',
+      '#..............................................................#',
+      '#..............................................................#',
+      '#..T..........................T................................#',
+      '#.........................................##I.##...............#',
+      '#............................---............I..................#',
+      '#...........................................I...........T......#',
+      '#....................C......................I..................#',
+      '#...---..........I#####..---................I....---...---.....#',
+      '#...............II#####.....................I..................#',
+      '#..............III#####.....................I..................#',
+      '#.S.....).....IIII#####....`......`........7I.......).........E#',
+      '################################################################',
     ],
   },
 ];
