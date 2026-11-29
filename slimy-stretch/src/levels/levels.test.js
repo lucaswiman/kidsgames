@@ -38,6 +38,14 @@ import {
   simulateMummyToss,
 } from '../logic/pyramid.js';
 import {
+  dinoFerns,
+  dinoGeysers,
+  dinoStompers,
+  simulateFern,
+  simulateGeyser,
+  stomperCells,
+} from '../logic/dino.js';
+import {
   balloonPath,
   BASKET_SIT,
   KITE_STRING,
@@ -663,6 +671,101 @@ describe('levels', () => {
           ...pyramidBoulders(def).map(boulderCells),
           ...pyramidDarts(level).map(d => d.cells),
           ...pyramidSandfalls(level).map(sandCells),
+        ];
+        for (const cells of obstacles) {
+          await new Promise(resolve => setTimeout(resolve, 0));
+          expect(blocked(cells)).toBe(false);
+        }
+      });
+
+      it('has its dinosaur valley things in sensible places', () => {
+        const empty = (col, row) => def.map[row]?.[col] === '.';
+        const solid = (col, row) => isSolidKind(tileAt(level, col, row));
+        for (const pit of level.tarPits) {
+          // A tar pit sits in the ground.
+          for (let k = 0; k < pit.width; k++) {
+            expect(solid(pit.col + k, pit.row + pit.depth)).toBe(true);
+          }
+        }
+        for (const g of dinoGeysers(def)) {
+          // A geyser is a hole in the ground, and every blast lands you
+          // somewhere you stick, safely: it never hurts.
+          expect(empty(g.col, g.row)).toBe(true);
+          expect(solid(g.col, g.row + 1)).toBe(true);
+          expect(simulateGeyser(level, g)).toBeTruthy();
+        }
+        for (const f of dinoFerns(def)) {
+          // A fern's stalk grows up from the ground (with room for it under the
+          // leaf), and every fling lands you somewhere you stick, safely.
+          const mid = Math.floor(f.x / TILE);
+          expect(empty(mid, f.row + 1)).toBe(true);
+          let row = f.row + 1;
+          while (row < level.height && !solid(mid, row)) {
+            row++;
+          }
+          expect(row).toBeLessThan(level.height);
+          expect(simulateFern(level, f)).toBeTruthy();
+        }
+        for (const s of dinoStompers(def)) {
+          // A stomping dinosaur walks along a floor, with room to stand.
+          for (const c of stomperCells(s)) {
+            for (let up = 0; up < 3; up++) {
+              expect('.TCP'.includes(def.map[c.row - up][c.col])).toBe(true);
+            }
+            expect(solid(c.col, c.row + 1)).toBe(true);
+          }
+        }
+        for (const n of def.longNecks || []) {
+          // A long-neck dinosaur's back goes through open air, and its legs
+          // reach down to the floor (or wade into water) 1 to 3 rows below.
+          const width = n.width || 3;
+          const [c0, c1] = [n.at[0], n.to].sort((a, b) => a - b);
+          for (let col = c0; col < c1 + width; col++) {
+            expect(empty(col, n.at[1])).toBe(true);
+            let legs = 0;
+            while (legs < 4 && empty(col, n.at[1] + 1 + legs)) {
+              legs++;
+            }
+            const under = tileAt(level, col, n.at[1] + 1 + legs);
+            expect(legs).toBeGreaterThanOrEqual(1);
+            expect(legs).toBeLessThanOrEqual(3);
+            expect(isSolidKind(under) || under === TileKind.WATER).toBe(true);
+          }
+        }
+      });
+
+      it('needs its dinosaur valley things', { timeout: 90000 }, async () => {
+        // Each dinosaur valley thing in a level has to matter. Without its
+        // geysers, giant ferns or long-neck dinosaurs, the door (or a token or
+        // a chunk of amber) can't be reached. Tar pits, stomping dinosaurs and
+        // quicksand only get in the way, so instead: if each one could never
+        // be passed (its cells were lava), you couldn't finish either. So you
+        // have to deal with every one.
+        if (def.world !== 'dino') {
+          return;
+        }
+        const finished = r => r.exit && r.cores.every(Boolean) && r.tokens.every(Boolean);
+        for (const field of ['geysers', 'ferns', 'longNecks']) {
+          if ((def[field] || []).length) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+            expect(finished(solveLevel(parseLevel({ ...def, [field]: [] })))).toBe(false);
+          }
+        }
+        const blocked = cells => {
+          const l = parseLevel(def);
+          for (const c of cells) {
+            l.tiles[c.row][c.col] = TileKind.LAVA;
+          }
+          return finished(solveLevel(l));
+        };
+        const quicksand = [];
+        def.map.forEach((line, row) =>
+          [...line].forEach((ch, col) => ch === 'q' && quicksand.push({ col, row }))
+        );
+        const obstacles = [
+          ...level.tarPits.map(p => p.cells),
+          ...dinoStompers(def).map(stomperCells),
+          ...(quicksand.length ? [quicksand] : []),
         ];
         for (const cells of obstacles) {
           await new Promise(resolve => setTimeout(resolve, 0));

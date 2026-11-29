@@ -79,13 +79,14 @@ export function drawSkyTiles(g, sky, clock) {
     }
   }
   // Floating islands: grass on top, rock and roots dangling underneath.
-  // (Space elevators, dumbwaiters, lifts, robot helpers, toy trains and the
-  // pyramid's sliding stone blocks are floating islands too, but spaceView,
-  // hauntedView, robotsView, toysView and pyramidView draw them.)
+  // (Space elevators, dumbwaiters, lifts, robot helpers, toy trains, the
+  // pyramid's sliding stone blocks and long-neck dinosaurs are floating
+  // islands too, but spaceView, hauntedView, robotsView, toysView, pyramidView
+  // and dinoView draw them.)
   for (const island of sky.islands) {
     const special =
       island.elevator || island.dumbwaiter || island.lift || island.helper || island.train;
-    if (!special && !island.stone) {
+    if (!special && !island.stone && !island.longNeck) {
       drawIsland(g, island.x, island.y, island.width * TILE, island.width);
     }
   }

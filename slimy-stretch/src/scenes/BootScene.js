@@ -218,6 +218,54 @@ export default class BootScene extends Phaser.Scene {
       g.fillCircle(31.5, 23, 3);
     });
 
+    // Chunks of amber, with a tiny bug stuck inside, are what you collect in
+    // Dinosaur Valley.
+    make('amber', 46, 46, g => {
+      g.fillStyle(0xffb030, 0.3);
+      g.fillCircle(23, 23, 22);
+      // A chunky, glowing golden-orange gem...
+      g.fillStyle(0xb85a0a, 1);
+      g.fillPoints(
+        [
+          { x: 12, y: 6 },
+          { x: 32, y: 4 },
+          { x: 42, y: 18 },
+          { x: 38, y: 38 },
+          { x: 18, y: 42 },
+          { x: 5, y: 28 },
+        ],
+        true
+      );
+      g.fillStyle(0xf09018, 1);
+      g.fillPoints(
+        [
+          { x: 14, y: 9 },
+          { x: 31, y: 7 },
+          { x: 39, y: 19 },
+          { x: 35, y: 35 },
+          { x: 19, y: 39 },
+          { x: 8, y: 27 },
+        ],
+        true
+      );
+      g.fillStyle(0xffd060, 0.8);
+      g.fillTriangle(14, 9, 31, 7, 20, 18);
+      // ...with a tiny bug inside: a little body, wings and legs.
+      g.fillStyle(0x5a2a08, 0.85);
+      g.fillEllipse(23, 25, 6, 12);
+      g.fillCircle(23, 18, 3);
+      g.lineStyle(1.5, 0x5a2a08, 0.85);
+      g.lineBetween(20, 23, 15, 20);
+      g.lineBetween(20, 27, 15, 30);
+      g.lineBetween(26, 23, 31, 20);
+      g.lineBetween(26, 27, 31, 30);
+      g.fillStyle(0xfff0c0, 0.45);
+      g.fillEllipse(18, 22, 8, 5);
+      g.fillEllipse(28, 22, 8, 5);
+      g.fillStyle(0xffffff, 0.9);
+      g.fillCircle(33, 13, 2);
+    });
+
     // Microchips are what you'd collect inside the computer.
     make('microchip', 48, 40, g => {
       g.fillStyle(0x5affb0, 0.25);

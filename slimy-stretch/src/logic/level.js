@@ -138,6 +138,8 @@ export const TileKind = {
   TOAST: 56, // toast that popped out of a toaster (sticky; never in a map, see kitchen.js)
   FRIDGE_DOOR: 57, // a shut fridge door (solid, NOT sticky; never in a map, see kitchen.js)
   SECRET_DOOR: 58, // a pyramid's secret door, shut (from def.secretDoors; solid, sticky)
+  TAR: 59, // a dinosaur valley tar pit (from def.tarPits; solid, sticky, holds you for a while)
+  FERN: 60, // a giant fern leaf (from def.ferns; a one-way platform that flings you)
 };
 
 // Tiles that work like one-way platforms: stretch up through them from
@@ -151,6 +153,7 @@ const PLATFORMS = new Set([
   TileKind.LEAF,
   TileKind.FLUFFY,
   TileKind.ICE_CREAM,
+  TileKind.FERN,
 ]);
 
 export function isPlatformKind(kind) {
@@ -236,6 +239,7 @@ const SOLID = new Set([
   TileKind.TOAST,
   TileKind.FRIDGE_DOOR,
   TileKind.SECRET_DOOR,
+  TileKind.TAR,
 ]);
 const STICKY = new Set([
   TileKind.WALL,
@@ -272,6 +276,7 @@ const STICKY = new Set([
   TileKind.HOLLOW_LOG,
   TileKind.TOAST,
   TileKind.SECRET_DOOR,
+  TileKind.TAR,
   // Webs and leaf piles are the only sticky things that aren't solid.
   TileKind.WEB,
   TileKind.LEAF_PILE,
@@ -371,6 +376,8 @@ export function parseLevel(def) {
     mushrooms: [],
     hollowLogs: [],
     leafPiles: [],
+    tarPits: [],
+    ferns: [],
     // Which way is down: 1 normally, -1 while a gravity switch has flipped it.
     gravity: 1,
     // Zero gravity zones, as pixel rectangles (see def.zeroG).
@@ -684,6 +691,8 @@ export function parseLevel(def) {
   placeHollowLogs(level);
   placeLeafPiles(level);
   placeSecretDoors(level);
+  placeTarPits(level);
+  placeFerns(level);
   findRopes(level);
   if (!level.exit && def.type !== 'boss') {
     throw new Error(`${def.id}: map has no exit (E)`);
@@ -932,6 +941,47 @@ function placeSecretDoors(level) {
         level.tiles[row][col] = TileKind.SECRET_DOOR;
       }
     }
+  }
+}
+
+/**
+ * Tar pits (def.tarPits): { at: [col, row], width, depth } fills `width` cells
+ * (default 3) of row `row`, starting at `at`, and `depth` rows (default 1) down
+ * from there, with sticky black tar (all empty cells in the map). The tar is
+ * solid and sticky, but holds you still for a while (see dino.js).
+ */
+function placeTarPits(level) {
+  for (const t of level.def.tarPits || []) {
+    const [col, row] = t.at;
+    const width = t.width || 3;
+    const depth = t.depth || 1;
+    const cells = [];
+    for (let r = row; r < row + depth; r++) {
+      for (let k = 0; k < width; k++) {
+        cells.push({ col: col + k, row: r });
+      }
+    }
+    placeCells(level, 'a tar pit', cells, TileKind.TAR);
+    level.tarPits.push({ col, row, width, depth, cells });
+  }
+}
+
+/**
+ * Giant ferns (def.ferns): { at: [col, row], width, dir } is a big leaf `width`
+ * cells wide (default 2) in row `row`, starting at `at` (empty cells in the
+ * map). It's a one-way platform; sit on it and it bends down and flings you
+ * `dir` (see dino.js).
+ */
+function placeFerns(level) {
+  for (const f of level.def.ferns || []) {
+    const [col, row] = f.at;
+    const width = f.width || 2;
+    const cells = [];
+    for (let k = 0; k < width; k++) {
+      cells.push({ col: col + k, row });
+    }
+    placeCells(level, 'a fern leaf', cells, TileKind.FERN);
+    level.ferns.push({ col, row, width, cells });
   }
 }
 

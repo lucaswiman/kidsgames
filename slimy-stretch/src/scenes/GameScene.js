@@ -56,6 +56,7 @@ import { ToysStuff } from '../logic/toys.js';
 import { ForestStuff } from '../logic/forest.js';
 import { KitchenStuff } from '../logic/kitchen.js';
 import { PyramidStuff } from '../logic/pyramid.js';
+import { DinoStuff } from '../logic/dino.js';
 import { BombirdBoss } from '../logic/bombirdBoss.js';
 import { SlimeJet } from '../logic/slimeJet.js';
 import { MegaSlime, parkSlime, shrinkBack, smashBlock, smashEnemies } from '../logic/megaSlime.js';
@@ -126,6 +127,7 @@ import {
   drawPyramidOver,
   drawPyramidTiles,
 } from '../render/pyramidView.js';
+import { drawDinoBehind, drawDinoOver, drawDinoTiles } from '../render/dinoView.js';
 import {
   makeButton,
   makeHoldButton,
@@ -154,6 +156,7 @@ const PRIZES = {
   computer: { texture: 'microchip', name: 'microchip', label: 'Chips' },
   forest: { texture: 'honey', name: 'honey jar', label: 'Honey' },
   kitchen: { texture: 'goldenegg', name: 'golden egg', label: 'Eggs' },
+  dino: { texture: 'amber', name: 'amber chunk', label: 'Amber' },
 };
 
 export default class GameScene extends Phaser.Scene {
@@ -192,6 +195,7 @@ export default class GameScene extends Phaser.Scene {
     this.pyramid = new PyramidStuff(this.level);
     // Torches on the walls and torch fire are just in the pyramid.
     this.pyramid.decor = this.themeName === 'pyramid';
+    this.dino = new DinoStuff(this.level);
     this.isBoss = this.def.type === 'boss';
 
     drawBackground(this, this.theme);
@@ -880,7 +884,8 @@ export default class GameScene extends Phaser.Scene {
       this.computer.inCursor !== null ||
       this.robots.riding ||
       this.robots.inArm !== null ||
-      this.pyramid.inMummy !== null;
+      this.pyramid.inMummy !== null ||
+      this.dino.onFern !== null;
     if (this.pieces.count < 2 || this.slime.heldEnd || this.sky.ride || carried) {
       return;
     }
@@ -942,6 +947,7 @@ export default class GameScene extends Phaser.Scene {
       const forestHit = this.forest.update(dt, this.slime, this.time_);
       const kitchenHit = this.kitchen.update(dt, this.slime, this.time_);
       const pyramidHit = this.pyramid.update(dt, this.slime, this.time_);
+      const dinoHit = this.dino.update(dt, this.slime, this.time_);
       this.superStretch.update(dt, this.level, this.slime);
       this.updateSuperButton();
       this.updateMegaButton();
@@ -961,6 +967,7 @@ export default class GameScene extends Phaser.Scene {
       this.playForestSounds(forestHit);
       this.playKitchenSounds(kitchenHit);
       this.playPyramidSounds(pyramidHit);
+      this.playDinoSounds(dinoHit);
       this.updateBigMachine(dt);
       this.playIslandSounds();
       this.playJungleSounds();
@@ -995,6 +1002,7 @@ export default class GameScene extends Phaser.Scene {
           forestHit ||
           kitchenHit ||
           pyramidHit ||
+          dinoHit ||
           this.bossHurtSlime;
       if (hurt && this.jet.active && this.status === 'playing') {
         // Getting hurt stops Slime Jet.
@@ -1304,13 +1312,14 @@ export default class GameScene extends Phaser.Scene {
         this.bombird.shootEggs(blob);
       }
     });
-    // Missing blobs, quicksand, being split and carrying a moon rock all cut
-    // how far you can stretch; a lollipop (or being double size) makes it longer.
+    // Missing blobs, quicksand, tar, being split and carrying a moon rock all
+    // cut how far you can stretch; a lollipop (or being double size) makes it longer.
     this.baseReach =
       this.shots.reach(this.island.lost) *
       this.jungle.reachScale *
       this.space.reachScale *
-      this.candy.reachScale;
+      this.candy.reachScale *
+      this.dino.reachScale;
     this.slime.reach = this.baseReach * reachScale(this.pieces.active.size);
     for (const e of this.shots.takeEvents()) {
       if (e === 'shoot') {
@@ -2343,6 +2352,61 @@ export default class GameScene extends Phaser.Scene {
     }
   }
 
+  /** Sounds and hints for Dinosaur Valley. `hurt` is 'stomp' if a dinosaur stepped on you. */
+  playDinoSounds(hurt) {
+    const cam = this.cameras.main;
+    const near = e => Math.abs(e.x - cam.midPoint.x) < GAME_WIDTH * 0.7;
+    if (hurt === 'stomp') {
+      this.hintOnce(
+        'stomp',
+        'STOMP! Big dinosaur feet hurt. Climb up out of the way and let it walk by!',
+        2400
+      );
+    }
+    for (const e of this.dino.takeEvents()) {
+      if (e.type === 'tar') {
+        sfx.tarGloop();
+        this.hintOnce('tar', "Gloop! Stuck in the tar for a moment... (it doesn't hurt)", 2000);
+      } else if (e.type === 'tarFree') {
+        sfx.tarFree();
+        this.hintOnce('tarFree', "Still in the tar, you can't stretch very far.", 2000);
+      } else if (e.type === 'geyserWarn' && near(e)) {
+        sfx.geyserBubble();
+        this.hintOnce('geyserWarn', 'Bubble bubble... that geyser is about to blow!', 2000);
+      } else if (e.type === 'geyserBlast' && near(e)) {
+        sfx.geyserWhoosh();
+      } else if (e.type === 'geyserLaunch') {
+        this.hintOnce(
+          'geyserLaunch',
+          "WHOOSH! The hot water doesn't hurt: it gives you a lift!",
+          2200
+        );
+      } else if (e.type === 'fernBend') {
+        // The finger that was dragging doesn't count any more.
+        this.activePointer = null;
+        sfx.fernCreak();
+      } else if (e.type === 'fernFling') {
+        sfx.fernBoing();
+        this.hintOnce('fern', 'BOING! Giant ferns bend down and fling you.', 2000);
+      } else if (e.type === 'stomp') {
+        // THOOM! The ground shakes (more when the dinosaur is close).
+        const d = Math.hypot(e.x - this.slime.center.x, e.y - this.slime.center.y);
+        const k = Math.max(0, 1 - d / (GAME_WIDTH * 0.75));
+        if (k > 0) {
+          sfx.dinoStep(k);
+          cam.shake(160, 0.002 + 0.006 * k);
+        }
+      }
+    }
+    const necks = this.sky.islands.filter(i => i.longNeck);
+    if (necks.length && !this.slime.isFalling && !this.slime.frozen) {
+      const riding = necks.some(i => this.sky.ridersOf(this.slime, i).some(Boolean));
+      if (riding) {
+        this.hintOnce('longNeck', 'Wheee! Long-neck dinosaurs are friendly. Enjoy the ride!', 2200);
+      }
+    }
+  }
+
   updateBombird(dt) {
     const boss = this.bombird;
     if (!boss) {
@@ -2749,6 +2813,7 @@ export default class GameScene extends Phaser.Scene {
     this.forest.resetAfterDeath();
     this.kitchen.resetAfterDeath();
     this.pyramid.resetAfterDeath();
+    this.dino.resetAfterDeath();
     this.superStretch.cancel();
     this.superArmed = false;
     if (this.superButton) {
@@ -2994,6 +3059,7 @@ export default class GameScene extends Phaser.Scene {
     drawForestTiles(this.dynGfx, this.forest, this.clock);
     drawKitchenTiles(this.dynGfx, this.kitchen, this.clock);
     drawPyramidTiles(this.dynGfx, this.pyramid, this.sky);
+    drawDinoTiles(this.dynGfx, this.dino, this.sky, this.clock);
     if (this.kingClaw) {
       drawIcedWalls(this.dynGfx, this.kingClaw);
     }
@@ -3013,6 +3079,7 @@ export default class GameScene extends Phaser.Scene {
     drawForestBehind(fx, this.forest, this.clock);
     drawKitchenBehind(fx, this.kitchen, this.clock);
     drawPyramidBehind(fx, this.pyramid, this.clock);
+    drawDinoBehind(fx, this.dino, this.clock);
     drawSlimeJet(fx, this.jet, this.clock);
     this.drawLasers(fx);
     this.drawGates(fx);
@@ -3040,6 +3107,7 @@ export default class GameScene extends Phaser.Scene {
     drawForestOver(over, this.forest, this.clock, this.slime);
     drawKitchenOver(over, this.kitchen, this.clock);
     drawPyramidOver(over, this.pyramid, this.clock);
+    drawDinoOver(over, this.dino, this.clock, this.slime);
     if (this.bombird) {
       drawBombird(over, this.bombird, this.clock, this.bossBar);
     }

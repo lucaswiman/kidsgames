@@ -179,6 +179,17 @@ export const THEMES = {
     fluidTop: 0xbff0ff,
     text: '#ffffff',
   },
+  dino: {
+    skyTop: 0xe9805a,
+    skyBottom: 0xffd99a,
+    grid: null,
+    wall: 0xb07a4a,
+    wallDark: 0x7a4e2c,
+    wallLight: 0xd8a26a,
+    fluid: 0x2a9ad0,
+    fluidTop: 0xbfeeff,
+    text: '#ffffff',
+  },
   kitchen: {
     skyTop: 0xfff1d0,
     skyBottom: 0xf3d9a8,
@@ -358,6 +369,8 @@ export function drawBackdrop(scene, level, theme, themeName) {
     drawKitchenBackdrop(g, level);
   } else if (themeName === 'pyramid') {
     drawPyramidBackdrop(g, level);
+  } else if (themeName === 'dino') {
+    drawDinoBackdrop(g, level);
   } else if (themeName === 'canyon') {
     // Far-away flat-topped mesas.
     g.fillStyle(0xb85a36, 0.35);
@@ -1419,6 +1432,141 @@ function drawPolishedStone(g, level, col, row, x, y) {
   g.strokeRect(x + 1, y + 1, TILE - 2, TILE - 2);
 }
 
+/**
+ * A giant fern (or a palm-like cycad, if `cycad`) standing with its foot at
+ * (x, y), `h` tall, in one colour (for the far-away backdrop).
+ */
+function drawPlantSilhouette(g, x, y, h, color, alpha, cycad) {
+  g.fillStyle(color, alpha);
+  if (cycad) {
+    // A stubby, scaly trunk with a crown of long stiff leaves.
+    g.fillRect(x - 7, y - h * 0.55, 14, h * 0.55);
+    for (let i = 0; i < 7; i++) {
+      const a = Math.PI * (1.08 + (i / 6) * 0.84);
+      const len = h * 0.5;
+      g.lineStyle(5, color, alpha);
+      g.lineBetween(x, y - h * 0.55, x + Math.cos(a) * len, y - h * 0.55 + Math.sin(a) * len * 0.8);
+    }
+    return;
+  }
+  // Big curving fronds from the ground, each with little leaflets.
+  for (let i = 0; i < 5; i++) {
+    const a = Math.PI * (1.15 + (i / 4) * 0.7);
+    const tip = { x: x + Math.cos(a) * h, y: y + Math.sin(a) * h };
+    g.lineStyle(4, color, alpha);
+    g.lineBetween(x, y, tip.x, tip.y);
+    for (let k = 1; k < 6; k++) {
+      const px = x + (tip.x - x) * (k / 6);
+      const py = y + (tip.y - y) * (k / 6);
+      g.fillEllipse(px, py - 6, 9, 16);
+    }
+  }
+}
+
+/**
+ * Dinosaur Valley's sky: a smoking volcano far away (with a little lava
+ * running down it), hazy purple mountains, and giant ferns and palm-like
+ * cycads along the bottom.
+ */
+function drawDinoBackdrop(g, level) {
+  const w = level.pixelWidth;
+  const h = level.pixelHeight;
+  // Hazy far-away mountains.
+  g.fillStyle(0xb06a6a, 0.35);
+  for (let x = -200; x < w + 200; x += 300) {
+    const mh = 140 + hash(x, 11) * 120;
+    g.fillTriangle(x, h, x + 200, h - mh, x + 400, h);
+  }
+  // The volcano, smoking away (one for every few screens).
+  for (let vx = Math.min(w * 0.55, 700); vx < w + 200; vx += 2000) {
+    const top = h - Math.min(h * 0.8, 520);
+    g.fillStyle(0x6a3a3a, 0.85);
+    g.fillTriangle(vx - 360, h, vx - 60, top, vx + 60, top);
+    g.fillTriangle(vx + 360, h, vx - 60, top, vx + 60, top);
+    g.fillRect(vx - 60, top, 120, 4);
+    g.fillTriangle(vx - 360, h, vx + 360, h, vx, top + 4);
+    // Glowing lava at the top, trickling down the side.
+    g.fillStyle(0xff7a20, 0.9);
+    g.fillEllipse(vx, top + 2, 110, 14);
+    g.lineStyle(6, 0xff8a30, 0.8);
+    g.lineBetween(vx - 20, top + 4, vx - 60, top + 90);
+    g.lineBetween(vx - 60, top + 90, vx - 50, top + 150);
+    g.lineBetween(vx + 25, top + 4, vx + 80, top + 120);
+    // Big puffs of smoke.
+    for (let i = 0; i < 6; i++) {
+      g.fillStyle(0x5a4a50, 0.35 - i * 0.04);
+      g.fillCircle(vx - 10 + i * 34 + hash(i, vx) * 20, top - 30 - i * 42, 34 + i * 9);
+    }
+  }
+  // Giant ferns and cycads.
+  for (let x = 40; x < w; x += 170) {
+    const ph = 110 + hash(x, 5) * 90;
+    drawPlantSilhouette(g, x + hash(x, 7) * 60, h, ph, 0x3e6a38, 0.45, hash(x, 9) > 0.55);
+  }
+}
+
+/**
+ * Dinosaur Valley's rocky cliffs: layers of reddish-brown rock, with green
+ * moss and little ferns growing on top.
+ */
+function drawCliffRock(g, level, col, row, x, y, openUp) {
+  // Bands of rock, darker and lighter.
+  const band = (row + Math.floor(hash(col >> 2, 3) * 2)) % 3;
+  g.fillStyle([0xb07a4a, 0xa06a40, 0xbe8a56][band], 1);
+  g.fillRect(x, y, TILE, TILE);
+  g.lineStyle(2, 0x7a4e2c, 0.5);
+  g.lineBetween(x, y + 16 + band * 6, x + TILE, y + 18 + band * 6);
+  if (hash(col, row) > 0.65) {
+    g.fillStyle(0x7a4e2c, 0.6);
+    g.fillEllipse(x + 10 + hash(row, col) * 28, y + 30 + hash(col + 2, row) * 10, 12, 6);
+  }
+  if (openUp) {
+    // Moss on top, with a little fern now and then.
+    g.fillStyle(0x4a9a3a, 1);
+    g.fillRect(x, y, TILE, 8);
+    g.fillStyle(0x6cc04a, 1);
+    g.fillRect(x, y, TILE, 3);
+    if (hash(col + 7, row) > 0.6) {
+      g.lineStyle(2, 0x3a7a2e, 1);
+      const fx = x + 8 + hash(col, row + 7) * 30;
+      for (let i = -1; i <= 1; i++) {
+        g.lineBetween(fx, y + 2, fx + i * 8, y - 9);
+      }
+    }
+  }
+}
+
+/** Slippery walls in Dinosaur Valley are shiny black obsidian (volcanic glass). */
+function drawObsidian(g, level, col, row, x, y) {
+  g.fillStyle(0x1e1a26, 1);
+  g.fillRect(x, y, TILE, TILE);
+  g.fillStyle(0x3a3048, 1);
+  g.fillTriangle(x, y, x + TILE, y, x + TILE * (0.3 + hash(col, row) * 0.4), y + TILE * 0.6);
+  g.lineStyle(3, 0xc8b8ff, 0.55);
+  g.lineBetween(x + 8, y + TILE - 10, x + 22, y + 10);
+  g.lineStyle(1, 0x5a4a70, 1);
+  g.strokeRect(x + 0.5, y + 0.5, TILE - 1, TILE - 1);
+}
+
+/** One-way platforms in Dinosaur Valley are mossy fallen logs. */
+function drawMossyLog(g, level, col, row, x, y) {
+  g.fillStyle(0x6e4a2c, 1);
+  g.fillRect(x, y + 1, TILE, 12);
+  g.fillStyle(0x9c7048, 1);
+  g.fillRect(x, y + 3, TILE, 3);
+  g.fillStyle(0x5aa83e, 1);
+  g.fillEllipse(x + 12 + hash(col, row) * 24, y + 2, 18, 6);
+  const end = c => tileAt(level, c, row) !== TileKind.PLATFORM;
+  if (end(col - 1)) {
+    g.fillStyle(0xc89a68, 1);
+    g.fillEllipse(x + 3, y + 7, 8, 13);
+  }
+  if (end(col + 1)) {
+    g.fillStyle(0xc89a68, 1);
+    g.fillEllipse(x + TILE - 3, y + 7, 8, 13);
+  }
+}
+
 /** A few letters for giant alphabet blocks, as strokes in a 1 by 1 box. */
 const TOY_LETTERS = {
   A: [
@@ -1551,12 +1699,14 @@ function drawToyBlockLetters(g, level) {
 
 function isOpen(level, col, row) {
   const k = tileAt(level, col, row);
-  // (A pyramid's secret door looks just like the wall around it.)
+  // (A pyramid's secret door looks just like the wall around it, and the
+  // ground under a tar pit has no grass on top.)
   return (
     k !== TileKind.WALL &&
     k !== TileKind.ICE &&
     k !== TileKind.EMITTER &&
-    k !== TileKind.SECRET_DOOR
+    k !== TileKind.SECRET_DOOR &&
+    k !== TileKind.TAR
   );
 }
 
@@ -1598,6 +1748,8 @@ export function drawTiles(scene, level, theme, themeName) {
           drawSteel(g, level, col, row, x, y);
         } else if (themeName === 'pyramid') {
           drawPolishedStone(g, level, col, row, x, y);
+        } else if (themeName === 'dino') {
+          drawObsidian(g, level, col, row, x, y);
         } else if (themeName === 'computer') {
           // Slippery glass, like a screen.
           g.fillStyle(0x0a2a4a, 0.45);
@@ -1612,6 +1764,8 @@ export function drawTiles(scene, level, theme, themeName) {
           drawBranch(g, level, col, row, x, y);
         } else if (themeName === 'kitchen') {
           drawKitchenShelf(g, level, col, row, x, y);
+        } else if (themeName === 'dino') {
+          drawMossyLog(g, level, col, row, x, y);
         } else {
           drawPlatform(g, x, y);
         }
@@ -1858,6 +2012,8 @@ function drawWall(g, level, theme, themeName, col, row, x, y) {
     drawKitchenWall(g, level, col, row, x, y, openUp);
   } else if (themeName === 'pyramid') {
     drawSandstone(g, level, col, row, x, y);
+  } else if (themeName === 'dino') {
+    drawCliffRock(g, level, col, row, x, y, openUp);
   } else if (themeName === 'forest') {
     // Rich brown earth with pebbles and roots, and grass and little flowers on top.
     if (hash(col, row) > 0.6) {

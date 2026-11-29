@@ -78,6 +78,16 @@ import {
   TOASTER_ENTER,
 } from './kitchen.js';
 import { secretDoors, setSecretDoor, SWITCH_TOUCH } from './pyramid.js';
+import {
+  dinoFerns,
+  dinoGeysers,
+  GEYSER_ENTER,
+  onFernLeaf,
+  simulateFern,
+  simulateGeyser,
+  TAR_REACH,
+  touchingTar,
+} from './dino.js';
 
 const CANNON_ANGLES = 72;
 
@@ -149,8 +159,14 @@ const CANNON_ANGLES = 72;
  * you stick (a setback), and boulders, dart traps and sandfalls are on timers
  * (or only set you back), so they're all ignored, like scarabs (they never
  * hurt). Sliding stone blocks are floating islands, quicksand is quicksand,
- * and the collapsing ceiling is a chaser. Boss fights, Mega Slime and Slime
- * Jet are never needed to reach anything.
+ * and the collapsing ceiling is a chaser. In Dinosaur Valley, geysers work
+ * like rocket boosters (wait by one and it blasts you up), giant ferns fling
+ * you as soon as you're on a leaf (so from a leaf that's the only way to go),
+ * long-neck dinosaurs are floating islands, and tar is a normal sticky spot
+ * that, like quicksand, cuts how far you can stretch (it only holds you still
+ * for a moment). Stomping dinosaurs are on timers (they stop at each end of
+ * their walk), so they're ignored. Boss fights, Mega Slime and Slime Jet are
+ * never needed to reach anything.
  */
 
 const DIRECTIONS = 32;
@@ -198,9 +214,14 @@ function explore(level, seeds = null) {
       queue.push(spot);
     }
   };
-  // Stuck in quicksand, you can't stretch as far.
-  const reachFrom = a =>
-    touchingQuicksand(level, a) ? MAX_STRETCH * QUICKSAND_REACH : MAX_STRETCH;
+  // Stuck in quicksand (or tar), you can't stretch as far.
+  const tarry = level.tarPits !== undefined && level.tarPits.length > 0;
+  const reachFrom = a => {
+    if (touchingQuicksand(level, a)) {
+      return MAX_STRETCH * QUICKSAND_REACH;
+    }
+    return tarry && touchingTar(level, a) ? MAX_STRETCH * TAR_REACH : MAX_STRETCH;
+  };
   // Can the slime, stuck at `a`, stretch an end to touch point `q`?
   const canStretchTo = (a, q, radius) => {
     const reach = reachFrom(a);
@@ -244,6 +265,12 @@ function explore(level, seeds = null) {
     const top = { x: v.x, y: v.row * TILE - END_RADIUS - 1 };
     hammocks.push({ ...top, landing: simulateVent(level, top) });
   }
+  // Giant ferns: land on a leaf and it flings you off (and that's all you can
+  // do from there).
+  const fernLeaves = upsideDown
+    ? []
+    : dinoFerns(level.def).map(f => ({ ...f, landing: simulateFern(level, f) }));
+  const onLeaf = p => fernLeaves.find(f => onFernLeaf(f, p));
   // Sit on a marshmallow long enough and it springs you up a little.
   if (!upsideDown) {
     level.tiles.forEach((row, r) =>
@@ -439,6 +466,11 @@ function explore(level, seeds = null) {
       enter: TOASTER_ENTER,
       landing: simulateToaster(level, t),
     })),
+    ...dinoGeysers(level.def).map(g => ({
+      ...g,
+      enter: GEYSER_ENTER,
+      landing: simulateGeyser(level, g),
+    })),
   ];
   // Zero gravity: letting go of a stretch in the air floats you off.
   const flings = new Map();
@@ -452,6 +484,15 @@ function explore(level, seeds = null) {
 
   while (queue.length) {
     const anchor = queue.shift();
+    const leaf = fernLeaves.length ? onLeaf(anchor) : null;
+    if (leaf) {
+      // A fern leaf flings you straight away: no time to stretch anywhere else
+      // (or to touch anything from there).
+      if (leaf.landing) {
+        visit({ ...leaf.landing }, anchor.moves + 1);
+      }
+      continue;
+    }
     reached.push(anchor);
     for (const ride of rides) {
       if (ride.landing && canStretchTo(anchor, ride.grab, ride.radius)) {

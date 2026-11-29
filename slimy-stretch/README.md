@@ -137,6 +137,17 @@ Climb like an inchworm!
   too smooth to stick to, torch fire burns, and there's an underground oasis, sliding stone blocks
   to ride and crumbling sandstone. In the last level **the pyramid falls down**: start at the top,
   and get DOWN to the door at the bottom before the ceiling comes down on you!
+- **Dinosaur Valley:** a prehistoric valley with a smoking volcano in the background, giant ferns,
+  palm-like cycads and rocky cliffs. Sticky black tar pits trap you: stick to the tar and you're
+  held still for a moment, then you can only stretch a little way until you're out (it never
+  hurts). Geysers bubble and steam, then blast hot water straight up and launch you with it (they
+  never hurt either). Big stomping dinosaurs walk back and forth, stopping at each end: their feet
+  hurt if they step on you, so climb up out of the way and let them walk by underneath, and every
+  footstep shakes the screen. Friendly long-neck dinosaurs wade back and forth: ride on their backs!
+  Sit on a giant fern leaf and it bends down, then springs back and flings you. Lava from the
+  volcano, water, crumbling rock ledges and quicksand are here too, and the cliffs of shiny black
+  obsidian are too slippery to stick to. In the last level collect all the amber (with tiny bugs
+  inside) to open the door.
 
 Bosses only show up in worlds that are multiples of 3. Beating a boss gives the slime new
 abilities:
@@ -444,6 +455,23 @@ map, that slide open for good when you touch the `lever`, in an empty cell besid
 `chaser: { kind: 'collapse', delay: 4, speed: 16 }` (the ceiling comes down from the top of the
 level, `speed` pixels a second). In the pyramid, lava (`L`) is torch fire and water (`W`) is an
 oasis; if empty cells reach a corner of the map, they're the desert night outside the pyramid.
+
+Dinosaur Valley levels can have tar pits with `tarPits: [{ at: [9, 13], width: 8 }]` (filling empty
+cells, usually a dip in the ground, `width` wide and `depth` rows deep, 3 by 1 by default: the tar
+holds you still for 2 seconds, then you can only stretch half as far while you're in it), geysers
+with `geysers: [{ at: [19, 12] }]` (a hole in the ground at the bottom of an empty cell on a floor:
+it rests 3 seconds, bubbling for the last 1 of those, then blasts for 1.5 and launches you up; add
+`on`, `off`, `offset` or `speed`, and every blast has to land you somewhere you stick), stomping
+dinosaurs with `stompers: [{ at: [9, 12], to: 17 }]` (they walk along the floor between `at` and
+column `to`, need 3 empty cells of headroom and stop for a moment at each end; their feet hurt, so
+give the slime a ledge or log to wait on while one walks by underneath), long-neck dinosaurs with
+`longNecks: [{ at: [12, 11], to: 19 }]` (their back is a floating island 3 tiles wide, or `width`,
+in row 11 with its left end going between columns 12 and 19; their legs reach down 1 to 3 rows to
+the floor, or into water, and the cells under the back must be empty) and giant ferns with
+`ferns: [{ at: [38, 11], dir: 'up-right' }]` (a leaf 2 cells wide, or `width`, in empty cells on a
+stalk from the ground: it's a one-way platform that flings you `dir`, like booster directions,
+`'up'` by default; every fling has to land you somewhere you stick). In Dinosaur Valley, slippery
+walls (`I`) are obsidian, lava (`L`) comes from the volcano, and power cores (`P`) are amber.
 
 Every row of a map must be the same length. Then run `npm test`: the tests play every level
 automatically and tell you if the exit or any token can't be reached.

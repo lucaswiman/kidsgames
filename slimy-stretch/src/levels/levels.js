@@ -2,7 +2,7 @@
 //
 // type:   'normal'  - reach the exit
 //         'collect' - the exit stays locked until every power core (P) is taken (pearls on
-//                     the island, honey jars in the forest...)
+//                     the island, honey jars in the forest, amber in Dinosaur Valley...)
 //         'escape'  - something is chasing you; reach the exit before it gets you
 //         'boss'    - beat the boss (boss: 'crystal' for the crystal robot, 'machine'
 //                     for the factory's big machine: R marks its mouth, plus
@@ -234,6 +234,33 @@
 //         In the pyramid, lava is torch fire, water is an underground oasis, and the escape level
 //         has chaser kind 'collapse': the ceiling caves in from the top of the level, moving down
 //         { kind: 'collapse', delay, speed } (speed in pixels per second).
+// tarPits: tar pits { at: [col, row], width, depth } filling `width` cells (default 3) of row `row`,
+//         and `depth` rows (default 1) down from there, with sticky black tar (empty cells in the
+//         map, usually a dip in the ground). Stick to the tar and it holds you still for 2
+//         seconds; then you can stretch again, but only half as far while you're still in it. It
+//         never hurts.
+// geysers: geysers { at: [col, row], on, off, offset, speed } in a hole in the ground at the bottom
+//         of the empty cell `at` (on a floor). Each rests `off` seconds (default 3; bubbling and
+//         steaming for the last second, as a warning), then blasts hot water straight up for `on`
+//         seconds (default 1.5), launching you up (speed default 950, like a steam vent). It never
+//         hurts. Every blast must land you somewhere you stick. Geysers take turns unless
+//         `offset` says otherwise.
+// stompers: stomping dinosaurs { at: [col, row], to, speed } that walk back and forth along the
+//         floor between `at` and column `to` (speed default 45), stopping for a moment at each
+//         end. They need 3 empty cells of headroom. Their feet hurt if they step on you (not while
+//         they're stopped), and every footstep shakes the screen (that's just for show).
+// longNecks: long-neck dinosaurs { at: [col, row], to, width, speed }: friendly rides that walk
+//         back and forth (speed default 40). Their back is a floating island `width` tiles wide
+//         (default 3) in row `row`, with its left end going between columns `col` and `to`; their
+//         legs reach down to the floor (or wade into water) 1 to 3 rows below. The back's path and
+//         the cells under it must be empty. Stick to the back and ride along; walk under them, too.
+// ferns:  giant ferns { at: [col, row], width, dir }: a big leaf `width` cells wide (default 2) in
+//         row `row` from `at` (empty cells), on a stalk growing up from below. The leaf is a one-way
+//         platform: sit on it and it bends down, then springs back and flings you `dir` (a direction
+//         like boosters use, default 'up'). It never hurts. Every fling must land you somewhere you
+//         stick.
+//         In Dinosaur Valley, slippery walls (I) are shiny black obsidian (volcanic glass), lava is
+//         from the volcano, and collect levels have you collect chunks of amber (P).
 
 export const WORLDS = [
   { id: 'lab', name: 'The Lab', theme: 'lab' },
@@ -255,6 +282,7 @@ export const WORLDS = [
   { id: 'forest', name: 'The Forest', theme: 'forest' },
   { id: 'kitchen', name: 'The Kitchen', theme: 'kitchen' },
   { id: 'pyramid', name: 'The Pyramid', theme: 'pyramid' },
+  { id: 'dino', name: 'Dinosaur Valley', theme: 'dino' },
 ];
 
 export const LEVELS = [
@@ -2607,6 +2635,139 @@ export const LEVELS = [
       '###................................T....###',
       '##..........................E....^^......##',
       '######WW##LL###############################',
+    ],
+  },
+  // ------------------------------------------------------- DINOSAUR VALLEY
+  {
+    id: '20-1',
+    world: 'dino',
+    name: 'Tar-rific!',
+    type: 'normal',
+    hint: "Sticky tar holds you still for a moment (it doesn't hurt). Geysers bubble, then WHOOSH: wait by one and it blasts you up!",
+    // Three tar pits too wide to stretch over: you have to go through the tar.
+    tarPits: [
+      { at: [9, 13], width: 8 },
+      { at: [25, 6], width: 6 },
+      { at: [34, 13], width: 6 },
+    ],
+    // The geysers blast you up under the overhangs of the slippery obsidian cliffs.
+    geysers: [{ at: [19, 12] }, { at: [41, 12] }],
+    map: [
+      '..................................................',
+      '..................................................',
+      '..................................................',
+      '............................................T.....',
+      '..................................................',
+      '......................C........................E..',
+      '..................#######......###......##########',
+      '....................IIIIIIII######........IIIIIIII',
+      '....................IIIIIIII######........IIIIIIII',
+      '....................IIIIIIII######........IIIIIIII',
+      '....................IIIIIIII######........IIIIIIII',
+      '............T.......IIIIIIII######...T....IIIIIIII',
+      '..S.................IIIIIIII######........IIIIIIII',
+      '#########........#################......##########',
+      '##################################################',
+    ],
+  },
+  {
+    id: '20-2',
+    world: 'dino',
+    name: 'Stomping Grounds',
+    type: 'normal',
+    hint: 'Big dinosaurs stomp back and forth: their feet hurt! Climb up out of the way and let them walk by underneath you.',
+    // Each dinosaur stomps across the whole way through; climb onto the log or
+    // the rock in the middle and let it walk by underneath.
+    stompers: [
+      { at: [9, 12], to: 17 },
+      { at: [25, 9], to: 33 },
+      { at: [55, 12], to: 47 },
+    ],
+    map: [
+      '............................................................',
+      '............................................................',
+      '............................................................',
+      '....................T.......................................',
+      '....................##......................................',
+      '....................##......................................',
+      '....................##########..............................',
+      '....................##...................T..................',
+      '....................##......................................',
+      '............---.....##..............C...X..X......---.......',
+      '....................##################......................',
+      '....................##################......................',
+      '..S.................##################....................E.',
+      '######################################LLLLLLL###############',
+      '############################################################',
+    ],
+  },
+  {
+    id: '20-3',
+    world: 'dino',
+    name: 'Neck and Neck',
+    type: 'normal',
+    hint: 'Long-neck dinosaurs are friendly: ride on their backs across the lake! Sit on a giant fern leaf and it flings you. BOING!',
+    // Two long-necks wade across the lake, one after the other.
+    longNecks: [
+      { at: [12, 11], to: 19 },
+      { at: [31, 11], to: 24 },
+    ],
+    // One fern flings you up the obsidian cliff, the other over the lava.
+    ferns: [{ at: [38, 11] }, { at: [45, 4], dir: 'up-right' }],
+    map: [
+      '..............................................................',
+      '..............................................................',
+      '..............................................................',
+      '..............................................................',
+      '..............................................................',
+      '..........................................................T...',
+      '......................................##########..............',
+      '........................................IIIIIIII..............',
+      '........................................IIIIIIII............E.',
+      '........................................IIIIIIII......########',
+      '........................................IIIIIIII......########',
+      '......................T.................IIIIIIII......########',
+      '......................##................IIIIIIII......########',
+      '..S...................##............C...IIIIIIII......########',
+      '############WWWWWWWWWW##WWWWWWWWWW######IIIIIIII......########',
+      '############WWWWWWWWWW##WWWWWWWWWW######IIIIIIIILLLLLL########',
+      '##############################################################',
+      '##############################################################',
+    ],
+  },
+  {
+    id: '20-4',
+    world: 'dino',
+    name: 'Amber Alert',
+    type: 'collect',
+    hint: 'Collect all the amber to open the door (look, there are bugs inside)! Use everything you know about Dinosaur Valley.',
+    tarPits: [{ at: [5, 16], width: 10 }],
+    geysers: [{ at: [18, 15] }],
+    stompers: [{ at: [27, 8], to: 34 }],
+    longNecks: [
+      { at: [44, 11], to: 48 },
+      { at: [59, 11], to: 55 },
+    ],
+    ferns: [{ at: [63, 11] }],
+    map: [
+      '..................................................................................',
+      '..................................................................................',
+      '..................................................................................',
+      '..................................T...............................................',
+      '..................................................................P...............',
+      '..............................---..............................######.............',
+      '.................................................................IIII.............',
+      '.....................................P...........................IIII...T.........',
+      '......................C.....P....................................IIII.............',
+      '.................###################qqqqq........................IIII..X..X....E..',
+      '...................IIIIII################........................IIII.......######',
+      '...................IIIIII################........................IIII.......######',
+      '...................IIIIII################...........P............IIII.......######',
+      '...................IIIIII################......................C.IIII.......######',
+      '...................IIIIII###################WWWWWWWW##WWWWWWWW###IIII.......######',
+      '..S.......P........IIIIII###################WWWWWWWW##WWWWWWWW###IIIILLLLLLL######',
+      '#####..........###################################################################',
+      '##################################################################################',
     ],
   },
 ];

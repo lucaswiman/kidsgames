@@ -699,6 +699,34 @@ export const sfx = {
   doorGrind: () => noise({ dur: 1.2, vol: 0.18, filter: 400, to: 250 }),
   // ...THUD.
   stoneThud: () => tone({ freq: 80, to: 45, dur: 0.3, vol: 0.3, type: 'triangle' }),
+  // Gloop! Stuck in sticky tar...
+  tarGloop: () => {
+    tone({ freq: 140, to: 70, dur: 0.35, vol: 0.25, type: 'sine' });
+    tone({ freq: 220, to: 120, dur: 0.2, vol: 0.12, type: 'triangle', delay: 0.12 });
+  },
+  // ...and a sticky shlurp as it lets go.
+  tarFree: () => tone({ freq: 120, to: 360, dur: 0.2, vol: 0.18, type: 'sine' }),
+  // A geyser bubbling, about to blow...
+  geyserBubble: () => {
+    for (let i = 0; i < 4; i++) {
+      tone({ freq: 180 + i * 40, to: 300, dur: 0.06, vol: 0.08, type: 'sine', delay: i * 0.18 });
+    }
+    noise({ dur: 0.8, vol: 0.06, filter: 600, to: 900 });
+  },
+  // ...WHOOSH!
+  geyserWhoosh: () => noise({ dur: 1.2, vol: 0.18, filter: 1200, to: 3500 }),
+  // A big fern leaf creaking as it bends...
+  fernCreak: () => tone({ freq: 300, to: 200, dur: 0.4, vol: 0.12, type: 'triangle' }),
+  // ...BOING!
+  fernBoing: () => {
+    tone({ freq: 200, to: 700, dur: 0.25, vol: 0.22, type: 'triangle' });
+    noise({ dur: 0.2, vol: 0.08, filter: 2500, to: 800 });
+  },
+  // THOOM! A big dinosaur footstep (`vol` gets quieter farther away).
+  dinoStep: (vol = 1) => {
+    tone({ freq: 70, to: 35, dur: 0.3, vol: 0.32 * vol, type: 'triangle' });
+    noise({ dur: 0.2, vol: 0.14 * vol, filter: 300, to: 80 });
+  },
   // Slime Jet: blast off!
   jetOn: () => {
     noise({ dur: 0.4, vol: 0.2, filter: 1200, to: 3000 });
@@ -850,6 +878,13 @@ const SONGS = {
     // A bleepy chiptune, like a video game running inside the computer.
     lead: [12, 19, 24, 19, 15, 19, 22, null, 12, 19, 24, 27, 26, 24, 22, 19],
     bass: [-12, -12, 0, -12, -16, -16, -4, -16, -14, -14, -2, -14, -9, -9, -7, -5],
+  },
+  dino: {
+    bpm: 112,
+    root: 60,
+    // A bouncy, stompy tune for a big valley full of dinosaurs.
+    lead: [0, null, 7, 9, 7, null, 4, 2, 0, null, 7, 9, 12, 9, 7, null],
+    bass: [-12, -12, null, -5, -10, -10, null, -3, -12, -12, null, -5, -7, null, -5, null],
   },
   pyramid: {
     bpm: 108,
