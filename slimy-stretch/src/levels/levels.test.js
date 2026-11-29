@@ -13,6 +13,8 @@ import { CANE_LENGTH, CANE_THICK, caneShape, rainBottom, ropeDrop } from '../log
 import { isSolidKind } from '../logic/level.js';
 import { armSwingSpot, armToss, simulateSpring, simulateToss } from '../logic/robots.js';
 import { simulateJack, toppleNow } from '../logic/toys.js';
+import { circleHitsDeadly } from '../logic/collision.js';
+import { woodpeckerPerches } from '../logic/forest.js';
 import {
   balloonPath,
   BASKET_SIT,
@@ -384,6 +386,77 @@ describe('levels', () => {
           expect(landings.every(Boolean)).toBe(true);
           for (const c of [...tower.cells, ...landings]) {
             expect(things.has(`${c.col},${c.row}`)).toBe(false);
+          }
+        }
+      });
+
+      it('has its forest things in sensible places', () => {
+        const empty = (col, row) => tileAt(level, col, row) === TileKind.EMPTY;
+        const solidUnder = (col, row) => isSolidKind(tileAt(level, col, row + 1));
+        for (const wp of def.woodpeckers || []) {
+          // Woodpeckers peck holes in smooth tree trunks, from a side that's open.
+          for (const [col, row] of wp.holes) {
+            expect(def.map[row][col]).toBe('I');
+          }
+          for (const p of woodpeckerPerches(level, wp)) {
+            expect(empty(p.col + p.side, p.row)).toBe(true);
+          }
+        }
+        for (const sq of def.squirrels || []) {
+          // Squirrels sit up on branches (one-way platforms), in open air.
+          const [col, row] = sq.at;
+          const [c0, c1] = [col, sq.to ?? col].sort((a, b) => a - b);
+          for (let c = c0; c <= c1; c++) {
+            expect(empty(c, row)).toBe(true);
+            expect(tileAt(level, c, row + 1)).toBe(TileKind.PLATFORM);
+          }
+        }
+        for (const h of def.hives || []) {
+          // A beehive hangs from a branch or a ledge.
+          const [col, row] = h.at;
+          expect(empty(col, row)).toBe(true);
+          const above = tileAt(level, col, row - 1);
+          expect(isSolidKind(above) || above === TileKind.PLATFORM).toBe(true);
+        }
+        for (const l of def.rollingLogs || []) {
+          // A rolling log rolls along a floor, through open space.
+          const [row, c0, c1] = [l.at[1], ...[l.at[0], l.to].sort((a, b) => a - b)];
+          for (let col = c0; col <= c1; col++) {
+            expect(empty(col, row)).toBe(true);
+            expect(solidUnder(col, row)).toBe(true);
+          }
+        }
+        for (const pile of level.leafPiles) {
+          // A leaf pile lies on the ground.
+          for (const c of pile.cells) {
+            expect(solidUnder(c.col, c.row)).toBe(true);
+          }
+        }
+        for (const m of level.mushrooms) {
+          // A giant mushroom's stalk stands on something.
+          const mid = m.col + Math.floor(m.width / 2);
+          let row = m.row + 1;
+          while (row < level.height && !isSolidKind(tileAt(level, mid, row))) {
+            row++;
+          }
+          expect(row).toBeLessThan(level.height);
+        }
+      });
+
+      it('needs its forest things', { timeout: 90000 }, () => {
+        // Each forest thing the level checker can use has to matter: without
+        // it, the door (or a honey jar) can't be reached. And the checker
+        // never goes near the water hidden under a soggy leaf pile.
+        const fields = ['woodpeckers', 'mushrooms', 'hollowLogs', 'leafPiles'].filter(
+          f => (def[f] || []).length
+        );
+        for (const field of fields) {
+          const without = solveLevel(parseLevel({ ...def, [field]: [] }));
+          expect(without.exit && without.cores.every(Boolean)).toBe(false);
+        }
+        if (level.leafPiles.some(p => p.water)) {
+          for (const p of solveLevel(level).reached) {
+            expect(circleHitsDeadly(level, p, END_RADIUS * 0.6)).toBe(false);
           }
         }
       });

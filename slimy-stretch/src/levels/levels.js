@@ -1,7 +1,8 @@
 // All the levels in Slimy Stretch. See src/logic/level.js for the map legend.
 //
 // type:   'normal'  - reach the exit
-//         'collect' - the exit stays locked until every power core (P) is taken
+//         'collect' - the exit stays locked until every power core (P) is taken (pearls on
+//                     the island, honey jars in the forest...)
 //         'escape'  - something is chasing you; reach the exit before it gets you
 //         'boss'    - beat the boss (boss: 'crystal' for the crystal robot, 'machine'
 //                     for the factory's big machine: R marks its mouth, plus
@@ -140,6 +141,35 @@
 //         `to` (`length` tiles long, default 3; speed default 75). Ride on the roof; standing
 //         in front of one while it's moving, you get run over. The whole track must be empty,
 //         with a floor under it.
+// woodpeckers: woodpeckers { holes: [[col, row], ...] } that peck holes in smooth tree trunks
+//         (ice, I, which the forest draws as birch bark). It dozes by the first hole until the
+//         slime comes close, then pecks the holes in order (from a side of the trunk that's
+//         open), flying from one to the next. Each hole makes that cell sticky, for good.
+// mushrooms: giant mushrooms { at: [col, row], width } with a cap `width` tiles wide (default 3)
+//         starting at `at`, in empty cells. The cap is solid and sticky, and bounces you up
+//         high like a hammock when you land on top (the stalk under it is just for looks).
+// hollowLogs: hollow logs { at: [col, row], length } lying on their side, `length` tiles long
+//         (default 4): the hollow inside is row `row`, starting at column `col`, and the bark
+//         is the row above and the row below (all empty cells in the map; a token or honey jar
+//         can be inside). The bark is solid and sticky; squeeze through the inside like a
+//         tunnel. Bees can't follow you in there.
+// rollingLogs: rolling logs { at: [col, row], to, speed } that roll back and forth along the
+//         floor between `at` and column `to` (speed default 90), stopping for a moment at each
+//         end. They hurt if they run you over (not while they're stopped). The path must be
+//         empty, with a floor under it.
+// leafPiles: leaf piles { at: [col, row], width } covering `width` cells (default 2) of row
+//         `row`, on the ground. Over empty cells (or a token) it's safe: not solid, but you
+//         sink in and stick. Over water (W) it hides the water, which still hurts, but those
+//         piles look soggy and sparkle a little, and stay uncovered once you find one. A pile
+//         covers one or the other, never both.
+// squirrels: squirrels { at: [col, row], to } sitting on a branch (a one-way platform just
+//         under `at`). When you're below, one scampers along its branch (between `at` and
+//         column `to`) to get over you, holds up an acorn (or a pinecone) and drops it. They
+//         hurt.
+// hives:  beehives { at: [col, row] } hanging from a branch or ledge just above cell `at`. Come
+//         too close and they buzz, then the bees chase you (they hurt if they catch you) until
+//         you get far enough away, hide in a hollow log, or they get tired; then they fly home
+//         and rest. In the forest, collect levels have you collect honey jars (P).
 
 export const WORLDS = [
   { id: 'lab', name: 'The Lab', theme: 'lab' },
@@ -158,6 +188,7 @@ export const WORLDS = [
   { id: 'computer', name: 'Inside the Computer', theme: 'computer' },
   { id: 'robots', name: 'The Robot Factory', theme: 'robots' },
   { id: 'toys', name: 'The Toy Box', theme: 'toys' },
+  { id: 'forest', name: 'The Forest', theme: 'forest' },
 ];
 
 export const LEVELS = [
@@ -1935,9 +1966,9 @@ export const LEVELS = [
       'I................I######...............#',
       'I................I######.........T.....#',
       'I......T.........I######...............#',
-      'I..--..---.......I######..----.........#',
+      'I..--..---.......I######..----...XX....#',
       'I................I######...............#',
-      'I.S..)....`..7...I######.....)...`..E..#',
+      'I.S..)....`..7...I######^^...)...`..E..#',
       '########################################',
     ],
   },
@@ -1970,7 +2001,7 @@ export const LEVELS = [
       '#..----..............III######.............#',
       '#...................IIII######.............#',
       '#..................IIIII######.............#',
-      '#.S...............IIIIII######...........E.#',
+      '#.S...............IIIIII######.^^........E.#',
       '############################################',
     ],
   },
@@ -2035,6 +2066,178 @@ export const LEVELS = [
       '#..............III#####.....................I..................#',
       '#.S.....).....IIII#####....`......`........7I.......).........E#',
       '################################################################',
+    ],
+  },
+  // -------------------------------------------------------------- THE FOREST
+  {
+    id: '17-1',
+    world: 'forest',
+    name: 'Knock on Wood',
+    type: 'normal',
+    hint: 'Smooth tree trunks are too slippery to stick to... but listen for the woodpecker! Bounce on the big mushrooms!',
+    // Each woodpecker pecks its holes in order, from the bottom up.
+    woodpeckers: [
+      {
+        holes: [
+          [12, 13],
+          [12, 10],
+          [12, 6],
+        ],
+      },
+      {
+        holes: [
+          [36, 9],
+          [36, 5],
+        ],
+      },
+    ],
+    mushrooms: [{ at: [4, 14] }, { at: [20, 14] }],
+    map: [
+      '............................................',
+      '............................................',
+      '.........................................E..',
+      '......................................#####.',
+      '............T...............................',
+      '....................................I.......',
+      '............I.......................I.......',
+      '.......T....I.......................I.......',
+      '...--------.I......#########........I.......',
+      '............I.......................I.......',
+      '............I.......................I.......',
+      '............I.................##############',
+      '............I..............T..##############',
+      '............I.................##############',
+      '............I.................##############',
+      '..S.........I.................##############',
+      '########################WWWWWW##############',
+      '############################################',
+    ],
+  },
+  {
+    id: '17-2',
+    world: 'forest',
+    name: 'Leaf It to Me',
+    type: 'normal',
+    hint: 'Fallen birch logs are slippery, but you can sink into leaf piles. Soggy, sparkly piles hide water! And watch out for squirrels!',
+    // The safe piles are the only way across the slippery logs; the soggy
+    // ones down in the dips hide puddles.
+    leafPiles: [
+      { at: [13, 12] },
+      { at: [19, 12] },
+      { at: [25, 12] },
+      { at: [31, 12] },
+      { at: [11, 13] },
+      { at: [16, 13] },
+      { at: [22, 13] },
+      { at: [28, 13] },
+      { at: [34, 13] },
+    ],
+    squirrels: [
+      { at: [15, 4], to: 19 },
+      { at: [27, 4], to: 31 },
+    ],
+    map: [
+      '..................................................',
+      '..................................................',
+      '..................................................',
+      '..................................................',
+      '..................................................',
+      '..............-------.....-------.................',
+      '..................................................',
+      '..................................................',
+      '..................................................',
+      '......T...........................................',
+      '.........................T........................',
+      '..................................................',
+      '..S.......................T............C.......E..',
+      '##########IWWIIIWWIIIIWWIIIIWWIIIIWWI#############',
+      '##################################################',
+    ],
+  },
+  {
+    id: '17-3',
+    world: 'forest',
+    name: 'Mind Your Beeswax',
+    type: 'normal',
+    hint: "Don't get too close to the beehives! If the bees chase you, get far away or hide inside a hollow log. And look out for rolling logs!",
+    // One hollow log is the bridge over the stream (crawl through to sneak
+    // under the bees), and the other is the only way under the giant tree.
+    hollowLogs: [
+      { at: [12, 11], length: 12 },
+      { at: [30, 11], length: 8 },
+    ],
+    hives: [{ at: [9, 9] }, { at: [17, 6] }, { at: [41, 9] }],
+    rollingLogs: [{ at: [24, 12], to: 28, speed: 80 }],
+    map: [
+      '..............................IIIIIIII..............',
+      '..............................IIIIIIII..............',
+      '..............................IIIIIIII..............',
+      '..............................IIIIIIII..............',
+      '..............................IIIIIIII..............',
+      '................----..........IIIIIIII..............',
+      '..............................IIIIIIII..............',
+      '..............................IIIIIIII..............',
+      '.......-----..................IIIIIIII.-----........',
+      '..............................IIIIIIII..............',
+      '.....T..............................................',
+      '..................T...............T.................',
+      '..S..............................................E..',
+      '##############WWWWWWWW########IIIIIIII##############',
+      '####################################################',
+    ],
+  },
+  {
+    id: '17-4',
+    world: 'forest',
+    name: 'Out of the Woods',
+    type: 'collect',
+    hint: 'Collect all the honey jars to open the door... but the bees are guarding them! Use everything you know to get out of the woods.',
+    leafPiles: [
+      { at: [13, 15] },
+      { at: [18, 15] },
+      { at: [10, 16] },
+      { at: [15, 16] },
+      { at: [21, 16] },
+    ],
+    squirrels: [{ at: [14, 8], to: 18 }],
+    // The tall tree blocks the way: climb the woodpecker's holes.
+    woodpeckers: [
+      {
+        holes: [
+          [29, 13],
+          [29, 10],
+          [29, 6],
+        ],
+      },
+    ],
+    mushrooms: [{ at: [40, 14] }],
+    // A bridge over the stream, and a tunnel under the giant tree.
+    hollowLogs: [
+      { at: [48, 8], length: 10 },
+      { at: [63, 8], length: 6 },
+    ],
+    rollingLogs: [{ at: [58, 9], to: 62 }],
+    // Every honey jar has bees guarding it.
+    hives: [{ at: [31, 6] }, { at: [42, 3] }, { at: [52, 4] }, { at: [71, 6] }],
+    map: [
+      '...............................................................IIIIII.........',
+      '...............................................................IIIIII.........',
+      '.........................................----..................IIIIII.........',
+      '...................................................----........IIIIII.........',
+      '.............................T..P..............................IIIIII.........',
+      '..............................----.............................IIIIII.----....',
+      '.............................I..............P..................IIIIII.........',
+      '.............................I.........#######................................',
+      '.............................I.......................P............T...........',
+      '.............-------.........I..........................................P..E..',
+      '.............................I.................I##WWWWWW#######IIIIII#########',
+      '.............................I.................I##WWWWWW######################',
+      '.............................I.................I##############################',
+      '.............................I.................I##############################',
+      '.............................I.................I##############################',
+      '..S..........T...............I......C..........I##############################',
+      '#########IWWIIIWWIIIIWWI######################################################',
+      '##############################################################################',
     ],
   },
 ];

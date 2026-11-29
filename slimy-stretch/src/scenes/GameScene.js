@@ -53,6 +53,7 @@ import { KingClaw } from '../logic/kingClaw.js';
 import { RobotsStuff } from '../logic/robots.js';
 import { BoxerBoss } from '../logic/boxerBoss.js';
 import { ToysStuff } from '../logic/toys.js';
+import { ForestStuff } from '../logic/forest.js';
 import { MegaSlime, parkSlime, shrinkBack, smashBlock, smashEnemies } from '../logic/megaSlime.js';
 import { SuperStretch } from '../logic/superStretch.js';
 import { SAFE_TIME } from '../logic/split.js';
@@ -105,6 +106,7 @@ import {
   drawRobotsTiles,
 } from '../render/robotsView.js';
 import { drawBear, drawToysBehind, drawToysOver, drawToysTiles } from '../render/toysView.js';
+import { drawForestBehind, drawForestOver, drawForestTiles } from '../render/forestView.js';
 import {
   makeButton,
   makeHoldButton,
@@ -128,6 +130,7 @@ const PRIZES = {
   candy: { texture: 'candy', name: 'wrapped candy', label: 'Candies' },
   haunted: { texture: 'pumpkin', name: 'pumpkin', label: 'Pumpkins' },
   computer: { texture: 'microchip', name: 'microchip', label: 'Chips' },
+  forest: { texture: 'honey', name: 'honey jar', label: 'Honey' },
 };
 
 export default class GameScene extends Phaser.Scene {
@@ -161,6 +164,7 @@ export default class GameScene extends Phaser.Scene {
     this.computer = new ComputerStuff(this.level, this.sky);
     this.robots = new RobotsStuff(this.level, this.sky);
     this.toys = new ToysStuff(this.level, this.sky);
+    this.forest = new ForestStuff(this.level);
     this.isBoss = this.def.type === 'boss';
 
     drawBackground(this, this.theme);
@@ -757,6 +761,7 @@ export default class GameScene extends Phaser.Scene {
       const computerHit = this.computer.update(dt, this.slime, this.time_);
       const robotsHit = this.robots.update(dt, this.slime, this.time_);
       const toysHit = this.toys.update(dt, this.slime, this.time_);
+      const forestHit = this.forest.update(dt, this.slime, this.time_);
       this.superStretch.update(dt, this.level, this.slime);
       this.updateSuperButton();
       this.updateMegaButton();
@@ -772,6 +777,7 @@ export default class GameScene extends Phaser.Scene {
       this.playComputerSounds();
       this.playRobotsSounds();
       this.playToysSounds(toysHit);
+      this.playForestSounds(forestHit);
       this.updateBigMachine(dt);
       this.playIslandSounds();
       this.playJungleSounds();
@@ -802,6 +808,7 @@ export default class GameScene extends Phaser.Scene {
           computerHit ||
           robotsHit ||
           toysHit ||
+          forestHit ||
           this.bossHurtSlime;
       this.updateSplit(dt, !hurt);
       if (this.mega.active) {
@@ -1962,6 +1969,57 @@ export default class GameScene extends Phaser.Scene {
     }
   }
 
+  /** Sounds and hints for the forest. `hurt` is what (if anything) in it hurt you. */
+  playForestSounds(hurt) {
+    const cam = this.cameras.main;
+    const near = e => Math.abs(e.x - cam.midPoint.x) < GAME_WIDTH * 0.7;
+    if (hurt === 'acorn') {
+      this.hintOnce('acorn', 'Bonk! When a squirrel holds up an acorn, move out of the way!', 2200);
+    } else if (hurt === 'bees') {
+      this.hintOnce('bees', 'Ouch! Get far away from the bees, or hide in a hollow log!', 2200);
+    } else if (hurt === 'log') {
+      this.hintOnce('log', 'Rolling logs hurt! Wait for one to stop, then hop over it.', 2200);
+    }
+    for (const e of this.forest.takeEvents()) {
+      if (e.type === 'peck' && near(e)) {
+        sfx.peck();
+        this.hintOnce(
+          'peck',
+          'Knock knock! The woodpecker is pecking holes you can stick to.',
+          2200
+        );
+      } else if (e.type === 'hole' && near(e)) {
+        sfx.holePop();
+      } else if (e.type === 'buzz') {
+        sfx.buzz();
+        this.hintOnce('buzz', 'Bzzz! You woke up the bees. Run!', 1800);
+      } else if (e.type === 'swarm') {
+        sfx.swarm();
+      } else if (e.type === 'beesHome' && near(e)) {
+        sfx.beesHome();
+      } else if (e.type === 'chitter' && near(e)) {
+        sfx.chitter();
+      } else if (e.type === 'drop' && near(e)) {
+        sfx.acornDrop();
+      } else if ((e.type === 'thud' || e.type === 'bonk') && near(e)) {
+        sfx.acornThud();
+      } else if (e.type === 'rustle') {
+        sfx.leaves();
+      } else if (e.type === 'splash') {
+        sfx.splash();
+        this.hintOnce(
+          'splash',
+          'Splash! That soggy leaf pile was hiding water. Look for the sparkles!',
+          2600
+        );
+      } else if (e.type === 'logGo' && near(e)) {
+        sfx.logRoll();
+      } else if (e.type === 'logStop' && near(e)) {
+        sfx.logThunk();
+      }
+    }
+  }
+
   playCandySounds() {
     for (const e of this.candy.takeEvents()) {
       if (e.type === 'caramel') {
@@ -2269,6 +2327,7 @@ export default class GameScene extends Phaser.Scene {
     this.computer.resetAfterDeath();
     this.robots.resetAfterDeath();
     this.toys.resetAfterDeath();
+    this.forest.resetAfterDeath();
     this.superStretch.cancel();
     this.superArmed = false;
     if (this.superButton) {
@@ -2475,6 +2534,7 @@ export default class GameScene extends Phaser.Scene {
     drawComputerTiles(this.dynGfx, this.computer, this.clock);
     drawRobotsTiles(this.dynGfx, this.robots, this.clock);
     drawToysTiles(this.dynGfx, this.toys, this.clock);
+    drawForestTiles(this.dynGfx, this.forest, this.clock);
     if (this.kingClaw) {
       drawIcedWalls(this.dynGfx, this.kingClaw);
     }
@@ -2491,6 +2551,7 @@ export default class GameScene extends Phaser.Scene {
     drawComputerBehind(fx, this.computer, this.clock);
     drawRobotsBehind(fx, this.robots, this.clock);
     drawToysBehind(fx, this.toys, this.clock);
+    drawForestBehind(fx, this.forest, this.clock);
     this.drawLasers(fx);
     this.drawGates(fx);
     this.drawTongue(fx);
@@ -2514,6 +2575,7 @@ export default class GameScene extends Phaser.Scene {
     drawComputerOver(over, this.computer, this.clock);
     drawRobotsOver(over, this.robots, this.clock);
     drawToysOver(over, this.toys, this.clock);
+    drawForestOver(over, this.forest, this.clock, this.slime);
     if (this.kingClaw) {
       drawKingClaw(over, this.kingClaw, this.clock, this.bossBar);
     }

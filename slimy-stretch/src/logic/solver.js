@@ -68,6 +68,7 @@ import {
 } from './computer.js';
 import { SPRING_ENTER, simulateSpring, TUBE_GRAB } from './robots.js';
 import { JACK_ENTER, simulateJack, TOWER_TOUCH, toppleNow } from './toys.js';
+import { peckHole, WOODPECKER_WAKE, woodpeckerPerches } from './forest.js';
 
 const CANNON_ANGLES = 72;
 
@@ -120,8 +121,15 @@ const CANNON_ANGLES = 72;
  * them, and the balls and tops never hurt). A tower of toy blocks is solid but
  * not sticky until you can touch it; then it topples over and its blocks
  * stay where they land, as sticky blocks (the falling blocks are ignored: you
- * can stay out of their way). The giant teddy bear is a chaser. Boss fights
- * and Mega Slime are never needed to reach anything.
+ * can stay out of their way). The giant teddy bear is a chaser. In the
+ * forest, giant mushrooms bounce you like hammocks, hollow logs and leaf piles
+ * are just tiles (a safe leaf pile is a sticky spot you sink into; one hiding
+ * water is water, so it's never part of the way), and a woodpecker's holes are
+ * there once you can get close enough to wake it up (it pecks them all in a
+ * few seconds, and they stay). Squirrels' acorns, bees and rolling logs only
+ * set you back, so they're ignored (you can wait for them, outrun the bees,
+ * or hide from them in a hollow log). Boss fights and Mega Slime are never
+ * needed to reach anything.
  */
 
 const DIRECTIONS = 32;
@@ -671,7 +679,8 @@ function levelView(
   powered = new Set(),
   woken = [],
   withered = null,
-  toppled = new Set()
+  toppled = new Set(),
+  pecked = new Set()
 ) {
   const tiles = level.tiles.map(row => row.map(k => (k === TileKind.LEAFY ? TileKind.EMPTY : k)));
   // The middle of a black hole hurts, and so does an alien plant until a
@@ -727,6 +736,14 @@ function levelView(
   for (const i of toppled) {
     toppleNow(view, level.towers[i]);
   }
+  // Woodpeckers that have woken up have pecked all their holes.
+  (level.def.woodpeckers || []).forEach((wp, i) => {
+    if (pecked.has(i)) {
+      for (const [col, row] of wp.holes) {
+        peckHole(view, col, row);
+      }
+    }
+  });
   return view;
 }
 
@@ -761,6 +778,8 @@ export function solveLevel(level) {
   const woken = new Set(before.woken);
   const withered = new Set(before.withered);
   const toppled = new Set(before.toppled);
+  const pecked = new Set(before.pecked);
+  const woodpeckers = (level.def.woodpeckers || []).map(wp => woodpeckerPerches(level, wp)[0]);
   let view;
   let result;
   // Things in eaten boxes come straight to you; things in smashed boxes drop
@@ -777,7 +796,8 @@ export function solveLevel(level) {
       powered,
       clouds.filter((_c, i) => woken.has(i)),
       withered,
-      toppled
+      toppled,
+      pecked
     );
     result = exploreWithGravity(view);
     let changed = false;
@@ -826,6 +846,13 @@ export function solveLevel(level) {
         changed = true;
       }
     });
+    // Get close enough to a woodpecker and it wakes up and pecks its holes.
+    woodpeckers.forEach((perch, i) => {
+      if (!pecked.has(i) && result.reached.some(a => dist(a, perch) < WOODPECKER_WAKE)) {
+        pecked.add(i);
+        changed = true;
+      }
+    });
     if (!changed) {
       break;
     }
@@ -853,7 +880,9 @@ export function solveLevel(level) {
     touchersOf: result.touchersOf,
     // Towers of toy blocks you can topple over.
     towers: (level.towers || []).map((_t, i) => toppled.has(i)),
-    state: { eaten, openColors, powered, woken, withered, toppled },
+    // Woodpeckers you can wake up (so their holes get pecked).
+    woodpeckers: woodpeckers.map((_w, i) => pecked.has(i)),
+    state: { eaten, openColors, powered, woken, withered, toppled, pecked },
   };
 }
 

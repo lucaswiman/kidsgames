@@ -167,6 +167,17 @@ export const THEMES = {
     fluidTop: 0x9fd2ff,
     text: '#ffffff',
   },
+  forest: {
+    skyTop: 0x9fd8e8,
+    skyBottom: 0xe6f2c8,
+    grid: null,
+    wall: 0x6e4a2c,
+    wallDark: 0x46301c,
+    wallLight: 0xa07450,
+    fluid: 0x3a8fd0,
+    fluidTop: 0xa8e0ff,
+    text: '#ffffff',
+  },
   canyon: {
     skyTop: 0x5fa8e0,
     skyBottom: 0xf6c98a,
@@ -318,6 +329,8 @@ export function drawBackdrop(scene, level, theme, themeName) {
     drawRobotsBackdrop(g, level);
   } else if (themeName === 'toys') {
     drawToysBackdrop(g, level);
+  } else if (themeName === 'forest') {
+    drawForestBackdrop(g, level);
   } else if (themeName === 'canyon') {
     // Far-away flat-topped mesas.
     g.fillStyle(0xb85a36, 0.35);
@@ -920,6 +933,75 @@ function drawToysBackdrop(g, level) {
   }
 }
 
+/**
+ * The forest: a sunny woodland with rows of tall trees fading into the blue
+ * haze behind (pines and big round oaks), sunbeams slanting down through the
+ * leaves, and ferns along the bottom. (Not the jungle: no vines or palms.)
+ */
+function drawForestBackdrop(g, level) {
+  const w = level.pixelWidth;
+  const h = level.pixelHeight;
+  // Sunbeams slanting down through the canopy.
+  for (let x = 120; x < w + 400; x += 520) {
+    g.fillStyle(0xfffbe0, 0.16);
+    g.fillPoints(
+      [
+        { x, y: 0 },
+        { x: x + 70, y: 0 },
+        { x: x - 160, y: h },
+        { x: x - 300, y: h },
+      ],
+      true
+    );
+  }
+  // Three rows of trees, the far ones pale and blue, the near ones darker.
+  const rows = [
+    { gap: 150, trunk: 0x8aa8a0, leaves: 0x9cc4a8, alpha: 0.5, size: 0.8, seed: 1 },
+    { gap: 210, trunk: 0x6e7f62, leaves: 0x6fa062, alpha: 0.55, size: 1, seed: 2 },
+    { gap: 300, trunk: 0x5a4632, leaves: 0x4a8a3e, alpha: 0.45, size: 1.25, seed: 3 },
+  ];
+  for (const r of rows) {
+    for (let x = -40, i = 0; x < w + 100; x += r.gap, i++) {
+      const tx = x + hash(i, r.seed) * r.gap * 0.5;
+      const height = h * (0.55 + hash(r.seed, i) * 0.35) * r.size;
+      const top = h - height;
+      const trunkW = 16 * r.size + hash(i, r.seed + 9) * 10;
+      g.fillStyle(r.trunk, r.alpha);
+      g.fillRect(tx - trunkW / 2, top + 40, trunkW, height);
+      g.fillStyle(r.leaves, r.alpha);
+      if (hash(i + 3, r.seed) > 0.5) {
+        // A pine tree: stacked triangles.
+        for (let k = 0; k < 4; k++) {
+          const ty = top + k * 46 * r.size;
+          const half = (34 + k * 16) * r.size;
+          g.fillTriangle(
+            tx,
+            ty - 30 * r.size,
+            tx - half,
+            ty + 50 * r.size,
+            tx + half,
+            ty + 50 * r.size
+          );
+        }
+      } else {
+        // A big round oak.
+        const s = 60 * r.size;
+        g.fillCircle(tx, top + s * 0.6, s);
+        g.fillCircle(tx - s * 0.75, top + s * 1.1, s * 0.75);
+        g.fillCircle(tx + s * 0.75, top + s * 1.1, s * 0.75);
+      }
+    }
+  }
+  // Ferns and bushes along the bottom.
+  for (let x = 0, i = 0; x < w; x += 70, i++) {
+    g.fillStyle(0x3f7a34, 0.4);
+    const fx = x + hash(i, 7) * 40;
+    for (let k = -2; k <= 2; k++) {
+      g.fillEllipse(fx + k * 9, h - 30 - Math.abs(k) * -4, 10, 46 - Math.abs(k) * 8);
+    }
+  }
+}
+
 /** A few letters for giant alphabet blocks, as strokes in a 1 by 1 box. */
 const TOY_LETTERS = {
   A: [
@@ -1087,6 +1169,8 @@ export function drawTiles(scene, level, theme, themeName) {
           g.lineBetween(x + 8, y + TILE - 14, x + TILE - 14, y + 8);
           g.lineStyle(2, 0xb8a8dc, 1);
           g.strokeRect(x + 1, y + 1, TILE - 2, TILE - 2);
+        } else if (themeName === 'forest') {
+          drawBirch(g, level, col, row, x, y);
         } else if (themeName === 'computer') {
           // Slippery glass, like a screen.
           g.fillStyle(0x0a2a4a, 0.45);
@@ -1097,7 +1181,11 @@ export function drawTiles(scene, level, theme, themeName) {
       } else if (kind === TileKind.SPIKES) {
         drawSpikes(g, level, col, row, x, y, themeName);
       } else if (kind === TileKind.PLATFORM) {
-        drawPlatform(g, x, y);
+        if (themeName === 'forest') {
+          drawBranch(g, level, col, row, x, y);
+        } else {
+          drawPlatform(g, x, y);
+        }
       } else if (kind === TileKind.SAND) {
         drawSand(g, level, col, row, x, y);
       } else if (kind === TileKind.PALM) {
@@ -1337,6 +1425,37 @@ function drawWall(g, level, theme, themeName, col, row, x, y) {
     }
   } else if (themeName === 'toys') {
     drawToyWall(g, level, col, row, x, y);
+  } else if (themeName === 'forest') {
+    // Rich brown earth with pebbles and roots, and grass and little flowers on top.
+    if (hash(col, row) > 0.6) {
+      g.fillStyle(0x8a8478, 0.8);
+      g.fillEllipse(x + 10 + hash(row, col) * 28, y + 14 + hash(col + 3, row) * 24, 10, 7);
+    }
+    if (hash(col + 5, row) > 0.7) {
+      g.lineStyle(3, 0x3e2814, 0.7);
+      const rx = x + 8 + hash(row, col + 5) * 30;
+      g.lineBetween(rx, y + 6, rx + 8, y + 24);
+      g.lineBetween(rx + 8, y + 24, rx + 4, y + 40);
+    }
+    if (openUp) {
+      g.fillStyle(0x3e8a2e, 1);
+      g.fillRect(x, y, TILE, 10);
+      g.fillStyle(0x6cc04a, 1);
+      g.fillRect(x, y, TILE, 4);
+      g.fillStyle(0x3e8a2e, 1);
+      for (let i = 0; i < 4; i++) {
+        const bx = x + 4 + i * 12 + hash(col + i, row) * 4;
+        g.fillTriangle(bx, y + 1, bx + 4, y - 7, bx + 8, y + 1);
+      }
+      if (hash(col, row + 11) > 0.72) {
+        // A little flower.
+        const fx = x + 10 + hash(row, col + 11) * 28;
+        g.fillStyle(hash(col, row + 3) > 0.5 ? 0xffffff : 0xffd23a, 1);
+        g.fillCircle(fx, y - 8, 3.5);
+        g.fillStyle(0xff9a3a, 1);
+        g.fillCircle(fx, y - 8, 1.5);
+      }
+    }
   } else if (themeName === 'haunted') {
     // Old stone blocks, polished wooden floors on top and dark trim along
     // the ceilings.
@@ -1404,6 +1523,59 @@ export function drawIce(g, x, y) {
   g.lineBetween(x + 38, y + 18, x + 26, y + 38);
   g.lineStyle(2, 0x4fc3e8, 1);
   g.strokeRect(x + 1, y + 1, TILE - 2, TILE - 2);
+}
+
+/**
+ * In the forest, slippery walls are smooth birch bark: white with black
+ * marks. Standing trunks go up and down; a run of them side by side is a
+ * fallen birch log lying on its side.
+ */
+function drawBirch(g, level, col, row, x, y) {
+  const birch = (c, r) => tileAt(level, c, r) === TileKind.ICE;
+  const upright = birch(col, row - 1) || birch(col, row + 1);
+  g.fillStyle(0xf4f2ea, 1);
+  g.fillRect(x, y, TILE, TILE);
+  g.fillStyle(0xd8d4c4, 1);
+  if (upright) {
+    g.fillRect(x + TILE - 10, y, 10, TILE);
+  } else {
+    g.fillRect(x, y + TILE - 10, TILE, 10);
+  }
+  g.fillStyle(0x2a2622, 0.85);
+  for (let i = 0; i < 3; i++) {
+    const a = hash(col * 3 + i, row);
+    const b = hash(row * 3 + i, col);
+    if (upright) {
+      g.fillRoundedRect(x + 4 + a * 24, y + 6 + i * 15, 10 + b * 12, 3, 1.5);
+    } else {
+      g.fillRoundedRect(x + 6 + i * 15, y + 4 + a * 24, 3, 10 + b * 12, 1.5);
+    }
+  }
+  if (hash(col, row + 21) > 0.75) {
+    // A dark knot (too small to stick to).
+    g.fillStyle(0x6a5a48, 0.8);
+    g.fillEllipse(x + 24, y + 24, 9, 5);
+  }
+}
+
+/** In the forest, one-way platforms are tree branches with a few leaves. */
+function drawBranch(g, level, col, row, x, y) {
+  g.fillStyle(0x6e4a2c, 1);
+  g.fillRoundedRect(x - 2, y + 1, TILE + 4, 11, 5);
+  g.fillStyle(0x9c7048, 1);
+  g.fillRect(x, y + 2, TILE, 3);
+  if (hash(col, row) > 0.4) {
+    // A twig poking up, with a leaf.
+    const tx = x + 10 + hash(row, col) * 26;
+    g.lineStyle(3, 0x6e4a2c, 1);
+    g.lineBetween(tx, y + 4, tx + 8, y - 8);
+    g.fillStyle(0x5aa83e, 1);
+    g.fillEllipse(tx + 11, y - 10, 12, 7);
+  }
+  if (hash(col + 4, row) > 0.5) {
+    g.fillStyle(0x4a8a3e, 1);
+    g.fillEllipse(x + 30 + hash(col, row + 4) * 10, y + 14, 14, 8);
+  }
 }
 
 /**

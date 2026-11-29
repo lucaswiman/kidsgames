@@ -177,6 +177,32 @@ export default class BootScene extends Phaser.Scene {
       g.fillRect(26, 30, 4, 4);
     });
 
+    // Honey jars are what you collect in the forest.
+    make('honey', 44, 48, g => {
+      g.fillStyle(0xffc030, 0.3);
+      g.fillCircle(22, 26, 21);
+      // A round glass jar full of golden honey...
+      g.fillStyle(0xd88a10, 1);
+      g.fillRoundedRect(7, 14, 30, 30, 10);
+      g.fillStyle(0xf4b020, 1);
+      g.fillRoundedRect(10, 17, 24, 25, 8);
+      g.fillStyle(0xffe08a, 0.9);
+      g.fillRoundedRect(13, 20, 5, 15, 2);
+      // ...with a cloth lid tied on with string...
+      g.fillStyle(0xe8443a, 1);
+      g.fillRoundedRect(5, 7, 34, 9, 4);
+      g.fillStyle(0xffffff, 0.8);
+      g.fillCircle(12, 11, 1.8);
+      g.fillCircle(22, 10, 1.8);
+      g.fillCircle(32, 11, 1.8);
+      g.fillStyle(0x7a4a1a, 1);
+      g.fillRect(7, 15, 30, 2);
+      // ...and a drip of honey running down the side.
+      g.fillStyle(0xf4b020, 1);
+      g.fillRoundedRect(29, 13, 5, 10, 2);
+      g.fillCircle(31.5, 23, 3);
+    });
+
     // Microchips are what you'd collect inside the computer.
     make('microchip', 48, 40, g => {
       g.fillStyle(0x5affb0, 0.25);

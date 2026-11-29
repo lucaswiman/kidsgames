@@ -554,6 +554,52 @@ export const sfx = {
     tone({ freq: 70, to: 40, dur: 0.25, vol: 0.3, type: 'sine' });
     noise({ dur: 0.15, vol: 0.08, filter: 400, to: 100 });
   },
+  // Rat-a-tat-tat! A woodpecker drumming on a tree.
+  peck: () => {
+    for (let i = 0; i < 8; i++) {
+      noise({ dur: 0.025, vol: 0.18, filter: 2600, to: 1400, delay: i * 0.055 });
+      tone({ freq: 520, to: 380, dur: 0.03, vol: 0.06, type: 'square', delay: i * 0.055 });
+    }
+  },
+  // A fresh woodpecker hole: pop!
+  holePop: () => tone({ freq: 300, to: 760, dur: 0.12, vol: 0.14, type: 'triangle' }),
+  // Bzzzz... the bees are getting angry.
+  buzz: () => {
+    tone({ freq: 210, to: 240, dur: 0.8, vol: 0.06, type: 'sawtooth' });
+    tone({ freq: 214, to: 250, dur: 0.8, vol: 0.05, type: 'sawtooth' });
+  },
+  // BZZZZZ! Here they come.
+  swarm: () => tone({ freq: 240, to: 300, dur: 0.5, vol: 0.1, type: 'sawtooth' }),
+  // The bees fly home (a buzz going away).
+  beesHome: () => tone({ freq: 260, to: 170, dur: 0.6, vol: 0.05, type: 'sawtooth' }),
+  // A squirrel chittering as it holds up an acorn.
+  chitter: () => {
+    for (let i = 0; i < 4; i++) {
+      tone({
+        freq: 1500 + i * 120,
+        to: 1100,
+        dur: 0.05,
+        vol: 0.07,
+        type: 'square',
+        delay: i * 0.07,
+      });
+    }
+  },
+  // An acorn whistling down...
+  acornDrop: () => tone({ freq: 1400, to: 600, dur: 0.4, vol: 0.05, type: 'sine' }),
+  // ...and landing with a little tok.
+  acornThud: () => tone({ freq: 420, to: 260, dur: 0.06, vol: 0.12, type: 'triangle' }),
+  // Leaves rustling as you sink into a leaf pile.
+  leaves: () => noise({ dur: 0.35, vol: 0.12, filter: 5000, to: 2500 }),
+  // SPLOOSH! There was water under that leaf pile.
+  splash: () => {
+    noise({ dur: 0.4, vol: 0.25, filter: 1800, to: 300 });
+    tone({ freq: 600, to: 200, dur: 0.25, vol: 0.12, type: 'sine' });
+  },
+  // A rolling log starting to roll (a low rumble)...
+  logRoll: () => noise({ dur: 0.6, vol: 0.12, filter: 300, to: 150 }),
+  // ...and bumping to a stop.
+  logThunk: () => tone({ freq: 120, to: 70, dur: 0.18, vol: 0.2, type: 'triangle' }),
 };
 
 // Each world has its own little looping tune. Notes are semitones above the
@@ -693,6 +739,13 @@ const SONGS = {
     // A bleepy chiptune, like a video game running inside the computer.
     lead: [12, 19, 24, 19, 15, 19, 22, null, 12, 19, 24, 27, 26, 24, 22, 19],
     bass: [-12, -12, 0, -12, -16, -16, -4, -16, -14, -14, -2, -14, -9, -9, -7, -5],
+  },
+  forest: {
+    bpm: 104,
+    root: 62,
+    // A happy walking-in-the-woods tune, like a whistled folk song.
+    lead: [0, 4, 7, 4, 9, 7, 4, null, 2, 5, 9, 12, 11, 7, 2, null],
+    bass: [-12, null, -5, null, -10, null, -3, null, -7, null, -5, null, -12, -10, -8, null],
   },
   toys: {
     bpm: 116,

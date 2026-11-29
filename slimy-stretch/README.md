@@ -98,6 +98,16 @@ Climb like an inchworm!
   like a spring pad. Crumbling blocks are flimsy cardboard boxes, and the spikes are just toy
   jacks lying around (harmless, as always). In the last level a kid's hand walks a **giant
   teddy bear**, as tall as the whole level, after you: don't let it squish you!
+- **The Forest:** a sunny old woodland with tall trees, logs and giant mushrooms. Smooth birch
+  trunks are too slippery to stick to, but woodpeckers wake up when you come near and peck holes
+  in them, and every hole is a new spot to stick to. Squirrels sit up on branches, scamper over
+  you, hold up an acorn (or a pinecone) and drop it: move! Beehives buzz when you get too close,
+  and then the bees chase you and sting (that hurts), until you get far enough away or hide
+  inside a hollow log; then they fly home and rest. Hollow logs are tunnels to squeeze through,
+  but some logs roll back and forth along the ground and hurt if they run you over (sneak past
+  while one has stopped). Giant red mushrooms bounce you up high, and leaf piles are soft: you
+  sink in and stick. But some leaf piles are hiding water! Those look soggy and twinkle with
+  little blue sparkles. Collect honey jars, too (the bees guard them)
 
 Bosses only show up in worlds that are multiples of 3. Beating a boss gives the slime new
 abilities:
@@ -158,7 +168,7 @@ Levels live in `src/levels/levels.js`. Each one has a map drawn with letters:
 | Letter  | What it is                                        |
 | ------- | ------------------------------------------------- |
 | `#`     | wall (sticky)                                     |
-| `I`     | ice (you can't stick to it)                       |
+| `I`     | ice (can't stick to it; birch in the forest)      |
 | `L`     | lava (ouch!)                                      |
 | `W`     | water (ouch!)                                     |
 | `^`     | spikes (they just look cool)                      |
@@ -344,6 +354,19 @@ under it). The giant teddy bear is an escape level's chaser:
 `chaser: { kind: 'bear', delay: 6, speed: 28 }` (it walks in from the left edge, `speed` pixels a
 second on average). Wind-up toys (`)`) march along their floor; the first one is a clockwork
 mouse, the next a tin soldier, and so on.
+
+Forest levels can have woodpeckers with `woodpeckers: [{ holes: [[12, 13], [12, 10]] }]` (it
+pecks holes in the smooth tree trunk, `I`, at those cells, in order, once you come close; each hole
+is sticky), giant mushrooms with `mushrooms: [{ at: [20, 14], width: 3 }]` (a bouncy cap starting
+at `at`, in empty cells), hollow logs with `hollowLogs: [{ at: [12, 11], length: 12 }]` (the hollow
+inside is in row 11 starting at column 12, and the sticky bark is the row above and below; a token
+or honey jar can hide inside), rolling logs with `rollingLogs: [{ at: [24, 12], to: 28 }]` (it rolls
+back and forth along the floor between `at` and column `to`; add `speed` to change how fast), leaf
+piles with `leafPiles: [{ at: [13, 12], width: 2 }]` (over empty cells it's a safe pile you sink
+into and stick to, and a token can hide in it; over water, `W`, it's a soggy pile hiding the water),
+squirrels with `squirrels: [{ at: [15, 4], to: 19 }]` (sitting on a branch, `-`, just under `at`,
+running along it as far as column `to`) and beehives with `hives: [{ at: [9, 9] }]` (hanging from
+the branch or ledge just above that cell). In the forest, collect levels have honey jars (`P`).
 
 Every row of a map must be the same length. Then run `npm test`: the tests play every level
 automatically and tell you if the exit or any token can't be reached.
