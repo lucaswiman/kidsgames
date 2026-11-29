@@ -2,7 +2,7 @@
 // offline from the Home Screen. The build fills in PRECACHE with every
 // built file, and a new build gets a new cache name so old copies are dropped.
 
-const PRECACHE = {"version":"7be35ae69c8e","files":["./","./index.html","./assets/index-CFLFgY9g.js","./manifest.webmanifest","./icon-180.png","./icon-192.png","./icon-512.png","./icon-maskable-512.png","./favicon-32.png"]};
+const PRECACHE = {"version":"2de2d1ebae6b","files":["./","./index.html","./assets/index-CQEUDsjD.js","./manifest.webmanifest","./icon-180.png","./icon-192.png","./icon-512.png","./icon-maskable-512.png","./favicon-32.png"]};
 const CACHE = `slimy-stretch-${PRECACHE.version}`;
 
 self.addEventListener('install', event => {
