@@ -657,6 +657,48 @@ export const sfx = {
     tone({ freq: 220, dur: 0.9, vol: 0.25, type: 'triangle' });
     tone({ freq: 330, dur: 0.7, vol: 0.12, type: 'sine' });
   },
+  // A mummy's spooky moan as it grabs you...
+  mummyMoan: () => {
+    tone({ freq: 150, to: 110, dur: 0.7, vol: 0.14, type: 'sawtooth' });
+    tone({ freq: 157, to: 115, dur: 0.7, vol: 0.08, type: 'sawtooth' });
+  },
+  // ...and WHOOSH, away you go.
+  mummyThrow: () => {
+    noise({ dur: 0.35, vol: 0.15, filter: 1500, to: 400 });
+    tone({ freq: 300, to: 700, dur: 0.25, vol: 0.1, type: 'triangle' });
+  },
+  // Tiny scuttling scarab feet.
+  scarabSkitter: () => {
+    for (let i = 0; i < 5; i++) {
+      noise({ dur: 0.02, vol: 0.06, filter: 4000, to: 3000, delay: i * 0.05 });
+    }
+  },
+  // Rumble rumble (a boulder about to roll, or the pyramid falling down).
+  boulderRumble: () => noise({ dur: 0.9, vol: 0.2, filter: 180, to: 80 }),
+  // A boulder rolling along...
+  boulderRoll: () => noise({ dur: 1.2, vol: 0.12, filter: 260, to: 140 }),
+  // ...and CRUNCH, smashing to bits.
+  boulderSmash: () => {
+    noise({ dur: 0.4, vol: 0.25, filter: 900, to: 150 });
+    tone({ freq: 90, to: 40, dur: 0.25, vol: 0.2, type: 'triangle' });
+  },
+  // Click! A dart trap about to shoot...
+  dartClick: () => tone({ freq: 1400, to: 1100, dur: 0.04, vol: 0.14, type: 'square' }),
+  // ...fwip!
+  dartWhoosh: () => noise({ dur: 0.15, vol: 0.12, filter: 3000, to: 1200 }),
+  // Sand trickling down from the ceiling...
+  sandTrickle: () => noise({ dur: 0.8, vol: 0.05, filter: 5000, to: 4000 }),
+  // ...and pouring.
+  sandPour: () => noise({ dur: 1.6, vol: 0.12, filter: 2200, to: 1200 }),
+  // A stone button pressed (or a lever pulled).
+  stoneClick: () => {
+    tone({ freq: 500, to: 300, dur: 0.08, vol: 0.18, type: 'square' });
+    tone({ freq: 220, dur: 0.12, vol: 0.12, type: 'triangle', delay: 0.08 });
+  },
+  // A secret door grinding open...
+  doorGrind: () => noise({ dur: 1.2, vol: 0.18, filter: 400, to: 250 }),
+  // ...THUD.
+  stoneThud: () => tone({ freq: 80, to: 45, dur: 0.3, vol: 0.3, type: 'triangle' }),
   // Slime Jet: blast off!
   jetOn: () => {
     noise({ dur: 0.4, vol: 0.2, filter: 1200, to: 3000 });
@@ -808,6 +850,13 @@ const SONGS = {
     // A bleepy chiptune, like a video game running inside the computer.
     lead: [12, 19, 24, 19, 15, 19, 22, null, 12, 19, 24, 27, 26, 24, 22, 19],
     bass: [-12, -12, 0, -12, -16, -16, -4, -16, -14, -14, -2, -14, -9, -9, -7, -5],
+  },
+  pyramid: {
+    bpm: 108,
+    root: 62,
+    // A mysterious desert tune, with the spicy notes of an old Egyptian scale.
+    lead: [0, 1, 4, 5, 7, 5, 4, null, 7, 8, 7, 5, 4, 1, 0, null],
+    bass: [-12, null, -12, -5, -11, null, -11, -5, -12, null, -12, -5, -8, null, -11, null],
   },
   kitchen: {
     bpm: 120,

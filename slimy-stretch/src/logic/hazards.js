@@ -61,6 +61,11 @@ export function chaserPosition(chaser, level, time) {
     // left edge (see bearPosition in toys.js). `x` is the front of its tummy.
     return bearPosition(chaser, level, t);
   }
+  if (chaser.kind === 'collapse') {
+    // The pyramid caving in from the top down: `y` is the bottom edge of the
+    // falling ceiling and rubble, coming down from above the top of the level.
+    return { y: -TILE + chaser.speed * t };
+  }
   if (chaser.kind === 'wall') {
     // A wall of fire (the computer's firewall) sweeping sideways across the
     // whole level, from the left edge (dir 1) or the right edge (dir -1).
@@ -77,6 +82,9 @@ export function chaserPosition(chaser, level, time) {
 function pointHitByChaser(chaser, pos, p) {
   if (chaser.kind === 'rise') {
     return p.y + END_RADIUS * 0.5 > pos.y;
+  }
+  if (chaser.kind === 'collapse') {
+    return p.y - END_RADIUS * 0.5 < pos.y;
   }
   if (chaser.kind === 'bear') {
     return bearHits(pos, p, END_RADIUS * 0.5);

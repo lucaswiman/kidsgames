@@ -137,6 +137,7 @@ export const TileKind = {
   LEAF_PILE: 55, // a safe leaf pile (from def.leafPiles; not solid, but you sink in and stick)
   TOAST: 56, // toast that popped out of a toaster (sticky; never in a map, see kitchen.js)
   FRIDGE_DOOR: 57, // a shut fridge door (solid, NOT sticky; never in a map, see kitchen.js)
+  SECRET_DOOR: 58, // a pyramid's secret door, shut (from def.secretDoors; solid, sticky)
 };
 
 // Tiles that work like one-way platforms: stretch up through them from
@@ -234,6 +235,7 @@ const SOLID = new Set([
   TileKind.HOLLOW_LOG,
   TileKind.TOAST,
   TileKind.FRIDGE_DOOR,
+  TileKind.SECRET_DOOR,
 ]);
 const STICKY = new Set([
   TileKind.WALL,
@@ -269,6 +271,7 @@ const STICKY = new Set([
   TileKind.BARK_HOLE,
   TileKind.HOLLOW_LOG,
   TileKind.TOAST,
+  TileKind.SECRET_DOOR,
   // Webs and leaf piles are the only sticky things that aren't solid.
   TileKind.WEB,
   TileKind.LEAF_PILE,
@@ -680,6 +683,7 @@ export function parseLevel(def) {
   placeMushrooms(level);
   placeHollowLogs(level);
   placeLeafPiles(level);
+  placeSecretDoors(level);
   findRopes(level);
   if (!level.exit && def.type !== 'boss') {
     throw new Error(`${def.id}: map has no exit (E)`);
@@ -900,6 +904,34 @@ function placeLeafPiles(level) {
       }
     }
     level.leafPiles.push({ col, row, width, water, cells });
+  }
+}
+
+/**
+ * Secret doors (def.secretDoors): { from: [col, row], to: [col, row] } is a
+ * rectangle of walls (#) in the map that are really a hidden door, which
+ * slides open (for good) when you touch its `button` (an empty cell on a
+ * floor) or its `lever` (an empty cell beside a wall). See pyramid.js.
+ */
+function placeSecretDoors(level) {
+  for (const d of level.def.secretDoors || []) {
+    const [c0, c1] = [d.from[0], d.to[0]].sort((a, b) => a - b);
+    const [r0, r1] = [d.from[1], d.to[1]].sort((a, b) => a - b);
+    const at = d.button || d.lever;
+    if (!at || (d.button && d.lever)) {
+      throw new Error(`${level.def.id}: a secret door needs a button or a lever (just one)`);
+    }
+    if (level.def.map[at[1]]?.[at[0]] !== '.') {
+      throw new Error(`${level.def.id}: a secret door's switch at ${at} isn't in an empty cell`);
+    }
+    for (let row = r0; row <= r1; row++) {
+      for (let col = c0; col <= c1; col++) {
+        if (level.def.map[row]?.[col] !== '#') {
+          throw new Error(`${level.def.id}: the secret door at ${col},${row} isn't in a wall`);
+        }
+        level.tiles[row][col] = TileKind.SECRET_DOOR;
+      }
+    }
   }
 }
 

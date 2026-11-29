@@ -55,6 +55,7 @@ import { BoxerBoss } from '../logic/boxerBoss.js';
 import { ToysStuff } from '../logic/toys.js';
 import { ForestStuff } from '../logic/forest.js';
 import { KitchenStuff } from '../logic/kitchen.js';
+import { PyramidStuff } from '../logic/pyramid.js';
 import { BombirdBoss } from '../logic/bombirdBoss.js';
 import { SlimeJet } from '../logic/slimeJet.js';
 import { MegaSlime, parkSlime, shrinkBack, smashBlock, smashEnemies } from '../logic/megaSlime.js';
@@ -120,6 +121,12 @@ import {
   drawSlimeJet,
 } from '../render/kitchenView.js';
 import {
+  drawCollapse,
+  drawPyramidBehind,
+  drawPyramidOver,
+  drawPyramidTiles,
+} from '../render/pyramidView.js';
+import {
   makeButton,
   makeHoldButton,
   makeIconButton,
@@ -131,6 +138,9 @@ import {
 const UNLOCK_ALL = typeof location !== 'undefined' && /[?&]all\b/.test(location.search);
 
 export const KEY_TINTS = { red: 0xff3b3b, blue: 0x3a8bff, yellow: 0xffd020 };
+
+// How long the screen shakes while a secret door slides open (milliseconds).
+const DOOR_SHAKE = 1200;
 
 // What collect levels have you collect in each world.
 const PRIZES = {
@@ -179,6 +189,9 @@ export default class GameScene extends Phaser.Scene {
     this.toys = new ToysStuff(this.level, this.sky);
     this.forest = new ForestStuff(this.level);
     this.kitchen = new KitchenStuff(this.level);
+    this.pyramid = new PyramidStuff(this.level);
+    // Torches on the walls and torch fire are just in the pyramid.
+    this.pyramid.decor = this.themeName === 'pyramid';
     this.isBoss = this.def.type === 'boss';
 
     drawBackground(this, this.theme);
@@ -866,7 +879,8 @@ export default class GameScene extends Phaser.Scene {
       this.computer.riding ||
       this.computer.inCursor !== null ||
       this.robots.riding ||
-      this.robots.inArm !== null;
+      this.robots.inArm !== null ||
+      this.pyramid.inMummy !== null;
     if (this.pieces.count < 2 || this.slime.heldEnd || this.sky.ride || carried) {
       return;
     }
@@ -927,6 +941,7 @@ export default class GameScene extends Phaser.Scene {
       const toysHit = this.toys.update(dt, this.slime, this.time_);
       const forestHit = this.forest.update(dt, this.slime, this.time_);
       const kitchenHit = this.kitchen.update(dt, this.slime, this.time_);
+      const pyramidHit = this.pyramid.update(dt, this.slime, this.time_);
       this.superStretch.update(dt, this.level, this.slime);
       this.updateSuperButton();
       this.updateMegaButton();
@@ -945,6 +960,7 @@ export default class GameScene extends Phaser.Scene {
       this.playToysSounds(toysHit);
       this.playForestSounds(forestHit);
       this.playKitchenSounds(kitchenHit);
+      this.playPyramidSounds(pyramidHit);
       this.updateBigMachine(dt);
       this.playIslandSounds();
       this.playJungleSounds();
@@ -978,6 +994,7 @@ export default class GameScene extends Phaser.Scene {
           toysHit ||
           forestHit ||
           kitchenHit ||
+          pyramidHit ||
           this.bossHurtSlime;
       if (hurt && this.jet.active && this.status === 'playing') {
         // Getting hurt stops Slime Jet.
@@ -994,6 +1011,8 @@ export default class GameScene extends Phaser.Scene {
       } else if (hurt && this.status === 'playing') {
         if (hazard === 'chaser' && this.chaser.kind === 'bear') {
           this.showBanner('SQUISH! The giant teddy bear got you!', 1800);
+        } else if (hazard === 'chaser' && this.chaser.kind === 'collapse') {
+          this.showBanner('CRASH! The ceiling came down on you!', 1800);
         }
         this.hurtSlime();
         if (this.kingClaw && this.kingClaw.sendBack) {
@@ -1783,6 +1802,7 @@ export default class GameScene extends Phaser.Scene {
       const poof = {
         wall: 'Poof! The firewall deleted the old you.',
         bear: 'Squish! The teddy bear squashed the old you.',
+        collapse: 'Crash! The falling ceiling squashed the old you.',
       };
       this.showBanner((chaser && poof[chaser.kind]) || 'Poof! The old you is gone.', 1800);
       this.syncSlimeViews();
@@ -2255,6 +2275,74 @@ export default class GameScene extends Phaser.Scene {
     }
   }
 
+  /** Sounds and hints for the pyramid. `hurt` is what (if anything) in it hurt you. */
+  playPyramidSounds(hurt) {
+    const cam = this.cameras.main;
+    const near = e => Math.abs(e.x - cam.midPoint.x) < GAME_WIDTH * 0.7;
+    const hints = {
+      boulder: 'BONK! Boulders hurt. Wait for one to roll past (listen for the rumble).',
+      dart: 'Ouch! When a hole in the wall clicks and glows red, a dart is coming!',
+      sand: 'The sand pushed you down! Wait for it to stop pouring before you cross.',
+    };
+    if (hints[hurt]) {
+      this.hintOnce(hurt, hints[hurt], 2400);
+    }
+    for (const e of this.pyramid.takeEvents()) {
+      if (e.type === 'mummyGrab') {
+        // The finger that was dragging doesn't count any more.
+        this.activePointer = null;
+        sfx.mummyMoan();
+        this.hintOnce('mummy', 'A mummy got you! Hold on tight...', 1600);
+      } else if (e.type === 'mummyThrow') {
+        sfx.mummyThrow();
+        this.cameras.main.shake(100, 0.004);
+        this.hintOnce(
+          'mummyThrow',
+          "WHEEE! Mummies throw you, but it doesn't hurt. Sneak past while it's dizzy!",
+          2400
+        );
+      } else if (e.type === 'scarabFlee' && near(e)) {
+        sfx.scarabSkitter();
+      } else if (e.type === 'boulderWarn' && near(e)) {
+        sfx.boulderRumble();
+        this.hintOnce('boulderWarn', 'Rumble rumble... a boulder is about to roll!', 2000);
+      } else if (e.type === 'boulderRoll' && near(e)) {
+        sfx.boulderRoll();
+      } else if (e.type === 'boulderSmash' && near(e)) {
+        sfx.boulderSmash();
+        this.cameras.main.shake(100, 0.004);
+      } else if (e.type === 'dartWarn' && near(e)) {
+        sfx.dartClick();
+        this.hintOnce('dartWarn', 'Click! That hole in the wall is about to shoot a dart!', 2000);
+      } else if (e.type === 'dartShoot' && near(e)) {
+        sfx.dartWhoosh();
+      } else if (e.type === 'sandWarn' && near(e)) {
+        sfx.sandTrickle();
+        this.hintOnce('sandWarn', 'Sand is trickling down... it is about to pour!', 2000);
+      } else if (e.type === 'sandOn' && near(e)) {
+        sfx.sandPour();
+      } else if (e.type === 'button' || e.type === 'lever') {
+        sfx.stoneClick();
+      } else if (e.type === 'doorOpening') {
+        sfx.doorGrind();
+        this.cameras.main.shake(DOOR_SHAKE, 0.004);
+        this.hintOnce('door', 'A secret door is sliding open!', 1800);
+      } else if (e.type === 'doorOpen') {
+        sfx.stoneThud();
+      }
+    }
+    // The pyramid rumbles as it falls down.
+    if (this.chaser && this.chaser.kind === 'collapse' && this.time_ > (this.chaser.delay || 0)) {
+      this.hintOnce('collapse', 'RUMBLE! The pyramid is falling down! Get to the bottom!', 2400);
+      const beat = Math.floor(this.time_ / 1.6);
+      if (beat !== this.collapseBeat) {
+        sfx.boulderRumble();
+        this.cameras.main.shake(300, 0.003);
+      }
+      this.collapseBeat = beat;
+    }
+  }
+
   updateBombird(dt) {
     const boss = this.bombird;
     if (!boss) {
@@ -2660,6 +2748,7 @@ export default class GameScene extends Phaser.Scene {
     this.toys.resetAfterDeath();
     this.forest.resetAfterDeath();
     this.kitchen.resetAfterDeath();
+    this.pyramid.resetAfterDeath();
     this.superStretch.cancel();
     this.superArmed = false;
     if (this.superButton) {
@@ -2904,6 +2993,7 @@ export default class GameScene extends Phaser.Scene {
     drawToysTiles(this.dynGfx, this.toys, this.clock);
     drawForestTiles(this.dynGfx, this.forest, this.clock);
     drawKitchenTiles(this.dynGfx, this.kitchen, this.clock);
+    drawPyramidTiles(this.dynGfx, this.pyramid, this.sky);
     if (this.kingClaw) {
       drawIcedWalls(this.dynGfx, this.kingClaw);
     }
@@ -2922,6 +3012,7 @@ export default class GameScene extends Phaser.Scene {
     drawToysBehind(fx, this.toys, this.clock);
     drawForestBehind(fx, this.forest, this.clock);
     drawKitchenBehind(fx, this.kitchen, this.clock);
+    drawPyramidBehind(fx, this.pyramid, this.clock);
     drawSlimeJet(fx, this.jet, this.clock);
     this.drawLasers(fx);
     this.drawGates(fx);
@@ -2948,6 +3039,7 @@ export default class GameScene extends Phaser.Scene {
     drawToysOver(over, this.toys, this.clock);
     drawForestOver(over, this.forest, this.clock, this.slime);
     drawKitchenOver(over, this.kitchen, this.clock);
+    drawPyramidOver(over, this.pyramid, this.clock);
     if (this.bombird) {
       drawBombird(over, this.bombird, this.clock, this.bossBar);
     }
@@ -3967,6 +4059,8 @@ export default class GameScene extends Phaser.Scene {
       drawFirewall(g, pos, this.level, cam, this.clock);
     } else if (this.chaser.kind === 'bear') {
       drawBear(g, pos, this.level, cam, this.clock);
+    } else if (this.chaser.kind === 'collapse') {
+      drawCollapse(g, pos, this.level, cam, this.clock);
     } else {
       // A big rolling snowball.
       const angle = (pos.x / pos.radius) % (Math.PI * 2);

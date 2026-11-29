@@ -26,6 +26,18 @@ import {
 } from '../logic/kitchen.js';
 import { BombirdBoss, PAN_DEPTH, PAN_HALF, PAN_RISE } from '../logic/bombirdBoss.js';
 import {
+  boulderCells,
+  mummyLiftSpot,
+  mummyToss,
+  pyramidBoulders,
+  pyramidDarts,
+  pyramidMummies,
+  pyramidSandfalls,
+  sandCells,
+  secretDoors,
+  simulateMummyToss,
+} from '../logic/pyramid.js';
+import {
   balloonPath,
   BASKET_SIT,
   KITE_STRING,
@@ -540,6 +552,124 @@ describe('levels', () => {
         }
       });
 
+      it('has its pyramid things in sensible places', () => {
+        const empty = (col, row) => def.map[row]?.[col] === '.';
+        const solid = (col, row) => isSolidKind(tileAt(level, col, row));
+        for (const m of pyramidMummies(def)) {
+          // A mummy shuffles along a floor, with room to stand, and every
+          // throw (back the way you came, from anywhere along its walk) lands
+          // you somewhere you stick, safely: it's only a setback.
+          const [c0, c1] = [m.col, m.to].sort((a, b) => a - b);
+          for (let col = c0; col <= c1; col++) {
+            expect(empty(col, m.row)).toBe(true);
+            expect('.TC'.includes(def.map[m.row - 1][col])).toBe(true);
+            expect(solid(col, m.row + 1)).toBe(true);
+          }
+          for (let x = m.from; x <= m.until; x += TILE / 2) {
+            for (const side of [-1, 1]) {
+              const toss = mummyToss(m, side);
+              expect(simulateMummyToss(level, mummyLiftSpot(level, m, x), toss)).toBeTruthy();
+            }
+          }
+        }
+        for (const s of def.scarabs || []) {
+          // Scarabs scuttle along a floor.
+          const [c0, c1] = [s.at[0], s.to ?? s.at[0]].sort((a, b) => a - b);
+          for (let col = c0; col <= c1; col++) {
+            expect(solid(col, s.at[1] + 1)).toBe(true);
+            expect(solid(col, s.at[1])).toBe(false);
+          }
+        }
+        for (const b of pyramidBoulders(def)) {
+          // A boulder rolls through open space, starting on a floor, and
+          // smashes against something solid at the end of its path.
+          for (const c of boulderCells(b)) {
+            expect(empty(c.col, c.row)).toBe(true);
+          }
+          const [first, last] = [b.points[0], b.points[b.points.length - 1]];
+          expect(solid(first.col, first.row + 1)).toBe(true);
+          expect(tileAt(level, last.col, last.row + 1)).not.toBe(TileKind.EMPTY);
+        }
+        for (const d of pyramidDarts(level)) {
+          // A dart trap is a hole in a wall, shooting out over open cells.
+          expect(def.map[d.row][d.col]).toBe('#');
+          expect(d.cells.length).toBeGreaterThan(0);
+          for (const c of d.cells) {
+            expect(empty(c.col, c.row) || 'TC'.includes(def.map[c.row][c.col])).toBe(true);
+          }
+        }
+        for (const s of pyramidSandfalls(level)) {
+          // A sandfall pours from the ceiling down onto a floor.
+          expect(empty(s.col, s.row)).toBe(true);
+          expect(solid(s.col, s.row - 1)).toBe(true);
+          expect(s.bottom).toBeLessThan(level.pixelHeight);
+        }
+        for (const d of secretDoors(def)) {
+          // A button lies on a floor, and a lever sticks out of a wall.
+          if (d.kind === 'button') {
+            expect(solid(d.col, d.row + 1)).toBe(true);
+          } else {
+            expect(solid(d.col - 1, d.row) || solid(d.col + 1, d.row)).toBe(true);
+          }
+        }
+        for (const b of def.stoneBlocks || []) {
+          // A sliding stone block's path is open.
+          const width = b.width || 2;
+          const [c0, c1] = [b.from[0], b.to[0]].sort((a, b2) => a - b2);
+          const [r0, r1] = [b.from[1], b.to[1]].sort((a, b2) => a - b2);
+          for (let row = r0; row <= r1; row++) {
+            for (let col = c0; col < c1 + width; col++) {
+              expect(empty(col, row)).toBe(true);
+            }
+          }
+        }
+      });
+
+      it('needs its pyramid things', { timeout: 90000 }, async () => {
+        // Each pyramid thing in a level has to matter. Without its secret
+        // doors' buttons and levers (the doors are just walls then), the door
+        // can't be reached. Quicksand, mummies, boulders, dart traps and
+        // sandfalls only get in the way, so instead: if each one could never
+        // be passed (its cells were lava), the door (or a token) couldn't be
+        // reached either. So you have to deal with every one.
+        const finished = r => r.exit && r.cores.every(Boolean) && r.tokens.every(Boolean);
+        if ((def.secretDoors || []).length) {
+          expect(finished(solveLevel(parseLevel({ ...def, secretDoors: [] })))).toBe(false);
+        }
+        if (def.world !== 'pyramid') {
+          return;
+        }
+        const blocked = cells => {
+          const l = parseLevel(def);
+          for (const c of cells) {
+            l.tiles[c.row][c.col] = TileKind.LAVA;
+          }
+          return finished(solveLevel(l));
+        };
+        const quicksand = [];
+        def.map.forEach((line, row) =>
+          [...line].forEach((ch, col) => ch === 'q' && quicksand.push({ col, row }))
+        );
+        const obstacles = [
+          ...(quicksand.length ? [quicksand] : []),
+          ...pyramidMummies(def).map(m => {
+            const [c0, c1] = [m.col, m.to].sort((a, b) => a - b);
+            const cells = [];
+            for (let col = c0; col <= c1; col++) {
+              cells.push({ col, row: m.row }, { col, row: m.row - 1 });
+            }
+            return cells;
+          }),
+          ...pyramidBoulders(def).map(boulderCells),
+          ...pyramidDarts(level).map(d => d.cells),
+          ...pyramidSandfalls(level).map(sandCells),
+        ];
+        for (const cells of obstacles) {
+          await new Promise(resolve => setTimeout(resolve, 0));
+          expect(blocked(cells)).toBe(false);
+        }
+      });
+
       if (def.boss === 'bombird') {
         it("lets you get into the Fried Bombird's frying pan", { timeout: 90000 }, () => {
           const bird = new BombirdBoss(level);
@@ -720,6 +850,9 @@ describe('levels', () => {
             let caught;
             if (def.chaser.kind === 'rise') {
               caught = pos.y < level.exit.y + 24;
+            } else if (def.chaser.kind === 'collapse') {
+              // The bottom of the falling ceiling coming down to the door.
+              caught = pos.y > level.exit.y - 24;
             } else if (def.chaser.kind === 'wall' || def.chaser.kind === 'bear') {
               // The firewall's front edge (or the teddy bear's snout) reaching the door.
               caught = pos.dir > 0 ? pos.x > level.exit.x - 24 : pos.x < level.exit.x + 24;

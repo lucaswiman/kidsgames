@@ -124,6 +124,19 @@ Climb like an inchworm!
   its own pan! It comes back up wearing a motorcycle helmet (and then a chest plate too); its pan
   heats up red hot sometimes (it glows orange first, so wait for it to cool), and at the end it
   drops fried eggs that sit on the ground for 15 seconds (don't touch!)
+- **The Pyramid:** deep inside an ancient pyramid, all sandstone blocks, carved hieroglyphs,
+  flickering torches and piles of gold. Mummies shuffle back and forth: if one grabs you it lifts
+  you up and THROWS you back the way you came (it never hurts), then stands there dizzy for a
+  moment, so sneak past then (or along the ceiling, out of its reach). Scarab beetles scuttle
+  about, but they never hurt and never chase you: they run away, and hide in a crack if they
+  can't run any farther. Quicksand is back. Rolling boulders rumble, then roll down the stairs and
+  corridors and smash at the bottom (they hurt, so climb between them). Holes in the walls are dart
+  traps: when you pass in front of one it clicks and glows red, then shoots a dart (ouch!). Sand
+  trickles from the ceiling as a warning, then pours down: it hurts and pushes you down. Pull a
+  lever or press a gold button and a secret door slides open in the wall. Polished gold walls are
+  too smooth to stick to, torch fire burns, and there's an underground oasis, sliding stone blocks
+  to ride and crumbling sandstone. In the last level **the pyramid falls down**: start at the top,
+  and get DOWN to the door at the bottom before the ceiling comes down on you!
 
 Bosses only show up in worlds that are multiples of 3. Beating a boss gives the slime new
 abilities:
@@ -411,6 +424,26 @@ must be empty: the door swings shut there for 3 seconds every 4; add `open`, `cl
 `boss: 'bombird'`, with `R` where it flies (its middle) and
 `arena: { from: [20, 1], to: [44, 14], drop: [32, 14] }`: it flies from side to side of the arena
 at the height of `R`, crashes onto the arena's floor, and drops you back at `drop` after each hit.
+
+Pyramid levels can have mummies with `mummies: [{ at: [7, 13], to: 15 }]` (they shuffle along the
+floor between `at` and column `to`, and need 2 empty cells of headroom; a mummy throws you back the
+way you came, or `toss: 'up-left'` and so on, like booster directions; every throw has to land you
+somewhere you stick), scarab beetles with `scarabs: [{ at: [3, 13], to: 6 }]` (on a floor), rolling
+boulders with `rollingBoulders: [{ path: [[46, 9], [38, 9], [38, 10], [21, 10]] }]` (it rolls
+through those cells, each in a straight line from the one before, sitting on the floor of each,
+and smashes at the end; a new one every 5 seconds, change that with `every`, or `offset` and
+`speed`), dart traps with `darts: [{ at: [30, 12], dir: 'right' }]` (a hole in the wall cell `at`
+shooting along the open cells in front of it, at most `range` tiles, 8 by default), sandfalls with
+`sandfalls: [{ at: [10, 14] }]` (pouring from the ceiling just above that cell down to the floor:
+off 3 seconds, trickling for the last 1 of those, then pouring for 2.5; add `on`, `off`, `offset`),
+secret doors with `secretDoors: [{ from: [7, 11], to: [7, 14], lever: [6, 4] }]` (walls, `#`, in the
+map, that slide open for good when you touch the `lever`, in an empty cell beside a wall, or a
+`button: [42, 9]` instead, in an empty cell on a floor) and sliding stone blocks with
+`stoneBlocks: [{ from: [22, 9], to: [18, 9] }]` (floating islands, 2 tiles wide unless you add
+`width`). The collapsing pyramid is an escape level's chaser:
+`chaser: { kind: 'collapse', delay: 4, speed: 16 }` (the ceiling comes down from the top of the
+level, `speed` pixels a second). In the pyramid, lava (`L`) is torch fire and water (`W`) is an
+oasis; if empty cells reach a corner of the map, they're the desert night outside the pyramid.
 
 Every row of a map must be the same length. Then run `npm test`: the tests play every level
 automatically and tell you if the exit or any token can't be reached.

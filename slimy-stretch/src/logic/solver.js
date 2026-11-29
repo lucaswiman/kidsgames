@@ -77,6 +77,7 @@ import {
   simulateToaster,
   TOASTER_ENTER,
 } from './kitchen.js';
+import { secretDoors, setSecretDoor, SWITCH_TOUCH } from './pyramid.js';
 
 const CANNON_ANGLES = 72;
 
@@ -143,8 +144,13 @@ const CANNON_ANGLES = 72;
  * count as open (they wait for you to get out of the way, and you can wait
  * for them). A sink counts as full (it fills up whenever its faucet pours),
  * and the faucet's stream is on a timer, so it's ignored. Fridge shelves are
- * ice walls. Boss fights, Mega Slime and Slime Jet are never needed to reach
- * anything.
+ * ice walls. In the pyramid, a secret door is a wall until you can touch its
+ * button or lever; then it's open for good. Mummies only throw you somewhere
+ * you stick (a setback), and boulders, dart traps and sandfalls are on timers
+ * (or only set you back), so they're all ignored, like scarabs (they never
+ * hurt). Sliding stone blocks are floating islands, quicksand is quicksand,
+ * and the collapsing ceiling is a chaser. Boss fights, Mega Slime and Slime
+ * Jet are never needed to reach anything.
  */
 
 const DIRECTIONS = 32;
@@ -691,7 +697,7 @@ function exploreWithGravity(level) {
  * Haunted furniture is where it starts out, and pop-up windows are open.
  * Toppled towers of toy blocks (`toppled`, in the order they fell) have
  * fallen over. Toasters that have popped (`toasted`) have their toast out,
- * and sinks are full.
+ * and sinks are full. Secret doors that have been opened (`opened`) are open.
  */
 function levelView(
   level,
@@ -702,7 +708,8 @@ function levelView(
   withered = null,
   toppled = new Set(),
   pecked = new Set(),
-  toasted = new Set()
+  toasted = new Set(),
+  opened = new Set()
 ) {
   const tiles = level.tiles.map(row => row.map(k => (k === TileKind.LEAFY ? TileKind.EMPTY : k)));
   // The middle of a black hole hurts, and so does an alien plant until a
@@ -780,6 +787,13 @@ function levelView(
       }
     }
   }
+  if (level.def.secretDoors) {
+    secretDoors(level.def).forEach((d, i) => {
+      if (opened.has(i)) {
+        setSecretDoor(view, d, true);
+      }
+    });
+  }
   return view;
 }
 
@@ -817,6 +831,8 @@ export function solveLevel(level) {
   const pecked = new Set(before.pecked);
   const toasted = new Set(before.toasted);
   const toasters = kitchenToasters(level.def);
+  const opened = new Set(before.opened);
+  const doors = secretDoors(level.def);
   const woodpeckers = (level.def.woodpeckers || []).map(wp => woodpeckerPerches(level, wp)[0]);
   let view;
   let result;
@@ -836,7 +852,8 @@ export function solveLevel(level) {
       withered,
       toppled,
       pecked,
-      toasted
+      toasted,
+      opened
     );
     result = exploreWithGravity(view);
     let changed = false;
@@ -899,6 +916,13 @@ export function solveLevel(level) {
         changed = true;
       }
     });
+    // Press a button (or pull a lever) and its secret door slides open.
+    doors.forEach((d, i) => {
+      if (!opened.has(i) && result.canTouch(d, SWITCH_TOUCH - END_RADIUS)) {
+        opened.add(i);
+        changed = true;
+      }
+    });
     if (!changed) {
       break;
     }
@@ -930,7 +954,9 @@ export function solveLevel(level) {
     woodpeckers: woodpeckers.map((_w, i) => pecked.has(i)),
     // Toasters you can pop (so their toast is out).
     toasters: toasters.map((_t, i) => toasted.has(i)),
-    state: { eaten, openColors, powered, woken, withered, toppled, pecked, toasted },
+    // Secret doors you can open (with their button or lever).
+    doors: doors.map((_d, i) => opened.has(i)),
+    state: { eaten, openColors, powered, woken, withered, toppled, pecked, toasted, opened },
   };
 }
 

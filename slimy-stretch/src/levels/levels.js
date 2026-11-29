@@ -21,6 +21,8 @@
 //         'bear' = the toy box's GIANT teddy bear, as tall as the whole level, that a
 //         kid's hand walks in from the left edge one step at a time: { kind: 'bear',
 //         delay, speed } (speed is how far it goes each second, on average)
+//         'collapse' = the pyramid caving in: falling ceiling and rubble coming down from
+//         the top of the level: { kind: 'collapse', delay, speed }
 // wind:   gusts that push the end you're dragging: { every, gust, strength, dir }
 //         (a gust every `every` seconds, lasting `gust` seconds; dir 1 = right, -1 = left).
 //         The wind also pulls kites (k) along; they sink slowly while it's calm.
@@ -202,6 +204,36 @@
 //         its arena at that height), plus arena: { from: [col, row], to: [col, row],
 //         drop: [col, row] }: it crashes onto the arena's floor when you get into its frying
 //         pan, and you're dropped back at `drop`.
+// mummies: mummies { at: [col, row], to, speed, toss } that shuffle back and forth along the
+//         floor between `at` and column `to` (speed default 32; 2 empty cells tall). If one grabs
+//         you it lifts you up and THROWS you (it never hurts): back the way you came ('left' or
+//         'right'), or `toss` (a direction like boosters use). Every throw must land you
+//         somewhere you stick. Then it stands there dizzy for a moment.
+// scarabs: scarab beetles { at: [col, row], to } that scuttle about on the floor between `at`
+//         and column `to`. They never hurt and never chase you: they run away, and hide in a
+//         crack when they can't run any farther.
+// rollingBoulders: { path: [[col, row], ...], every, offset, speed } boulders that rumble for a
+//         second, then roll along `path` (cells in a straight line from one to the next, along
+//         floors and down drops; the boulder sits on the floor of each cell) and smash at the
+//         end, where there must be something under it. A new one every `every` seconds (default
+//         5; speed default 140). They hurt.
+// darts:  dart traps { at: [col, row], dir, range }: a hole in the wall cell `at` that shoots darts
+//         `dir` ('left', 'right', 'up' or 'down') along the open cells in front of it (up to
+//         `range` tiles, default 8). When you pass in front, it clicks and glows red for a moment,
+//         then shoots; then it reloads. Darts hurt.
+// sandfalls: sandfalls { at: [col, row], on, off, offset } pouring from the ceiling just above the
+//         empty cell `at` down to the floor: off for `off` seconds (default 3, trickling for the
+//         last second as a warning), then pouring for `on` (default 2.5). The sand hurts and pushes
+//         you down. Sandfalls take turns unless `offset` says otherwise.
+// secretDoors: secret doors { from: [col, row], to: [col, row], button: [col, row] } (or `lever`
+//         instead of `button`): a rectangle of walls (#) in the map that slides up into the
+//         ceiling, for good, when you touch the button (in an empty cell on a floor) or the lever
+//         (in an empty cell beside a wall).
+// stoneBlocks: sliding stone blocks { from: [col, row], to: [col, row], width, speed } that slide
+//         back and forth like floating islands (2 tiles wide and slow by default).
+//         In the pyramid, lava is torch fire, water is an underground oasis, and the escape level
+//         has chaser kind 'collapse': the ceiling caves in from the top of the level, moving down
+//         { kind: 'collapse', delay, speed } (speed in pixels per second).
 
 export const WORLDS = [
   { id: 'lab', name: 'The Lab', theme: 'lab' },
@@ -222,6 +254,7 @@ export const WORLDS = [
   { id: 'toys', name: 'The Toy Box', theme: 'toys' },
   { id: 'forest', name: 'The Forest', theme: 'forest' },
   { id: 'kitchen', name: 'The Kitchen', theme: 'kitchen' },
+  { id: 'pyramid', name: 'The Pyramid', theme: 'pyramid' },
 ];
 
 export const LEVELS = [
@@ -2390,6 +2423,190 @@ export const LEVELS = [
       '#.........P.######...........................#',
       '#.S.........######...C....................E..#',
       '##############################################',
+    ],
+  },
+  // ------------------------------------------------------------- THE PYRAMID
+  {
+    id: '19-1',
+    world: 'pyramid',
+    name: 'Mummy Dearest',
+    type: 'normal',
+    hint: "Mummies grab you and THROW you (it doesn't hurt). Sneak past along the ceiling, or while one is dizzy! Get out of quicksand fast.",
+    mummies: [
+      { at: [7, 13], to: 15 },
+      { at: [42, 6], to: 33 },
+    ],
+    scarabs: [
+      { at: [3, 13], to: 6 },
+      { at: [9, 9], to: 11 },
+      { at: [26, 13], to: 30 },
+      { at: [40, 6], to: 43 },
+    ],
+    map: [
+      '##############################################',
+      '##############################################',
+      '##############################################',
+      '##############################################',
+      '##################IIIIIIIIIIIII###############',
+      '##################....................T......#',
+      '######....########..........................E#',
+      '######.........................###############',
+      '######.......................T.###############',
+      '######.$....^^.................###############',
+      '##################.............###############',
+      '##################.............###############',
+      '#...........T..................###############',
+      '#.S........................C...###############',
+      '#####################qqqqq####################',
+    ],
+  },
+  {
+    id: '19-2',
+    world: 'pyramid',
+    name: 'Rock and Roll',
+    type: 'normal',
+    hint: 'Boulders roll down the stairs: listen for the rumble, and climb between them! Pull levers and press buttons to open secret doors.',
+    // Boulders roll down the stairs and fall into the fire pit at the bottom.
+    rollingBoulders: [
+      {
+        path: [
+          [46, 9],
+          [38, 9],
+          [38, 10],
+          [34, 10],
+          [34, 11],
+          [30, 11],
+          [30, 12],
+          [26, 12],
+          [26, 13],
+          [22, 13],
+          [22, 14],
+          [21, 14],
+        ],
+      },
+    ],
+    // The lever up in the little room opens the way to the stairs; the button
+    // at the top of the stairs opens the way to the door.
+    secretDoors: [
+      { from: [7, 11], to: [7, 14], lever: [6, 4] },
+      { from: [37, 2], to: [37, 3], button: [42, 9] },
+    ],
+    scarabs: [{ at: [9, 14], to: 18 }],
+    map: [
+      '################################################',
+      '################################################',
+      '#########................T...........#.........#',
+      '#......##.E..........................#.........#',
+      '#.T....############IIIIIIIIIIIIIIIIIIIIIIII..###',
+      '#......############I...........................#',
+      '###..##############I...........................#',
+      '###..##############I............T..............#',
+      '###..##############I...........................#',
+      '###..##############I...........................#',
+      '###..##############I...................#########',
+      '#......#...........................#############',
+      '#......#.......................#################',
+      '#......#...................#####################',
+      '#.S....#....C..........#########################',
+      '#####################L##########################',
+    ],
+  },
+  {
+    id: '19-3',
+    world: 'pyramid',
+    name: 'Sands of Time',
+    type: 'normal',
+    hint: 'Sand pours from the ceiling (it trickles first): wait for it to stop! Holes in the walls shoot darts when they click and glow red. Keep moving!',
+    // The sandfalls take turns blocking the long corridor.
+    sandfalls: [
+      { at: [10, 14] },
+      { at: [17, 14] },
+      { at: [24, 14] },
+      { at: [38, 2], offset: 0.5 },
+      { at: [9, 5] },
+    ],
+    // Dart traps shoot across the shaft, and down from the ceiling at the top.
+    darts: [
+      { at: [30, 12], dir: 'right' },
+      { at: [34, 9], dir: 'left' },
+      { at: [30, 5], dir: 'right' },
+      { at: [42, 1], dir: 'down' },
+    ],
+    scarabs: [
+      { at: [3, 16], to: 8 },
+      { at: [16, 10], to: 27 },
+    ],
+    map: [
+      '##############################################',
+      '##############################################',
+      '###############################..........T...#',
+      '##########....................#.............E#',
+      '##########....................#...############',
+      '####..........................#...############',
+      '####..........................#...############',
+      '####..............................############',
+      '####..............................############',
+      '####..T.......................#...############',
+      '####........^^^...............#...############',
+      '###############################...############',
+      '###############################...############',
+      '###############################...############',
+      '#.................................############',
+      '#.............T...................############',
+      '#.S..^^.........................C.############',
+      '####################WW########################',
+    ],
+  },
+  {
+    id: '19-4',
+    world: 'pyramid',
+    name: 'Bringing Down the House',
+    type: 'escape',
+    hint: 'The pyramid is falling down! Get DOWN to the door at the bottom, fast, before the ceiling comes down on you!',
+    chaser: { kind: 'collapse', delay: 4, speed: 16 },
+    // A sliding stone block carries you over the torch fire.
+    stoneBlocks: [{ from: [22, 9], to: [18, 9] }],
+    mummies: [{ at: [21, 20], to: 26 }],
+    sandfalls: [{ at: [23, 11] }],
+    // The button opens the way to the hole in the floor.
+    secretDoors: [{ from: [25, 11], to: [25, 13], button: [13, 13] }],
+    rollingBoulders: [
+      {
+        path: [
+          [36, 17],
+          [16, 17],
+          [16, 20],
+        ],
+      },
+    ],
+    scarabs: [
+      { at: [17, 5], to: 23 },
+      { at: [12, 20], to: 15 },
+      { at: [30, 20], to: 38 },
+    ],
+    map: [
+      '..................#######..................',
+      '.................####.####.................',
+      '................####.T.####................',
+      '...............####.....####...............',
+      '..............####...S...####..............',
+      '.............####.........####.............',
+      '............############..#####............',
+      '...........####.............####...........',
+      '..........####...............####..........',
+      '.........####.................####.........',
+      '........########..#LLLL############........',
+      '.......####..............#......####.......',
+      '......####...............#.......####......',
+      '.....####..T.............#.....C..####.....',
+      '....#######################..##########....',
+      '...####.............................####...',
+      '..####...............................####..',
+      '.####.................................####.',
+      '###############..##########################',
+      '###................................T....###',
+      '##..........................E....^^......##',
+      '######WW##LL###############################',
     ],
   },
 ];

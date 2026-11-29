@@ -1,5 +1,6 @@
 import { GAME_HEIGHT, GAME_WIDTH, TILE } from '../logic/constants.js';
 import { isSolidKind, TileKind, tileAt } from '../logic/level.js';
+import { outsideCells } from '../logic/pyramid.js';
 
 export const THEMES = {
   lab: {
@@ -165,6 +166,17 @@ export const THEMES = {
     wallLight: 0xffb0a0,
     fluid: 0x2f8fff,
     fluidTop: 0x9fd2ff,
+    text: '#ffffff',
+  },
+  pyramid: {
+    skyTop: 0x24160c,
+    skyBottom: 0x5a3a1c,
+    grid: null,
+    wall: 0xd9b26a,
+    wallDark: 0x9a7434,
+    wallLight: 0xf2d79a,
+    fluid: 0x3aa8c8,
+    fluidTop: 0xbff0ff,
     text: '#ffffff',
   },
   kitchen: {
@@ -344,6 +356,8 @@ export function drawBackdrop(scene, level, theme, themeName) {
     drawForestBackdrop(g, level);
   } else if (themeName === 'kitchen') {
     drawKitchenBackdrop(g, level);
+  } else if (themeName === 'pyramid') {
+    drawPyramidBackdrop(g, level);
   } else if (themeName === 'canyon') {
     // Far-away flat-topped mesas.
     g.fillStyle(0xb85a36, 0.35);
@@ -1220,6 +1234,191 @@ function drawKitchenShelf(g, level, col, row, x, y) {
   g.fillTriangle(x + 24, y + 14, x + 18, y + 22, x + 30, y + 22);
 }
 
+/**
+ * Simple hieroglyphs, as strokes in a 1 by 1 box (an eye, an ankh, a bird, a
+ * wavy line of water, a scarab, a reed and a little person).
+ */
+export const HIEROGLYPHS = [
+  {
+    lines: [
+      [0.1, 0.5, 0.5, 0.3, 0.9, 0.5, 0.5, 0.65, 0.1, 0.5],
+      [0.5, 0.65, 0.4, 0.95],
+    ],
+    dots: [[0.5, 0.48]],
+  },
+  {
+    lines: [
+      [0.5, 0.45, 0.5, 1],
+      [0.2, 0.55, 0.8, 0.55],
+    ],
+    rings: [[0.5, 0.25, 0.18]],
+  },
+  {
+    lines: [
+      [
+        0.2, 0.9, 0.35, 0.55, 0.3, 0.3, 0.45, 0.15, 0.6, 0.3, 0.75, 0.55, 0.95, 0.65, 0.7, 0.75,
+        0.35, 0.55,
+      ],
+    ],
+  },
+  {
+    lines: [
+      [0, 0.4, 0.2, 0.25, 0.4, 0.4, 0.6, 0.25, 0.8, 0.4, 1, 0.25],
+      [0, 0.75, 0.2, 0.6, 0.4, 0.75, 0.6, 0.6, 0.8, 0.75, 1, 0.6],
+    ],
+  },
+  {
+    lines: [
+      [0.2, 0.2, 0.35, 0.4],
+      [0.8, 0.2, 0.65, 0.4],
+      [0.15, 0.6, 0.85, 0.6],
+    ],
+    rings: [[0.5, 0.6, 0.25]],
+  },
+  {
+    lines: [
+      [0.5, 1, 0.5, 0.2, 0.7, 0.05],
+      [0.5, 0.4, 0.75, 0.3],
+      [0.5, 0.6, 0.25, 0.5],
+    ],
+  },
+  {
+    lines: [
+      [0.5, 0.35, 0.5, 0.7, 0.3, 1],
+      [0.5, 0.7, 0.7, 1],
+      [0.2, 0.5, 0.8, 0.45],
+    ],
+    rings: [[0.5, 0.2, 0.12]],
+  },
+];
+
+/** Carve a hieroglyph `k` (from HIEROGLYPHS) into a box of `size` at (x, y). */
+export function drawHieroglyph(g, k, x, y, size, color, alpha = 1, width = 3) {
+  const glyph = HIEROGLYPHS[k % HIEROGLYPHS.length];
+  g.lineStyle(width, color, alpha);
+  for (const line of glyph.lines) {
+    for (let i = 2; i < line.length; i += 2) {
+      g.lineBetween(
+        x + line[i - 2] * size,
+        y + line[i - 1] * size,
+        x + line[i] * size,
+        y + line[i + 1] * size
+      );
+    }
+  }
+  for (const [cx, cy, r] of glyph.rings || []) {
+    g.strokeCircle(x + cx * size, y + cy * size, r * size);
+  }
+  g.fillStyle(color, alpha);
+  for (const [cx, cy] of glyph.dots || []) {
+    g.fillCircle(x + cx * size, y + cy * size, width);
+  }
+}
+
+/**
+ * Deep inside the pyramid: the far wall of the great chamber, made of huge
+ * dim sandstone blocks, with bands of carved hieroglyphs, painted columns
+ * with lotus tops, and piles of gold glinting along the bottom.
+ */
+function drawPyramidBackdrop(g, level) {
+  const w = level.pixelWidth;
+  const h = level.pixelHeight;
+  const bw = TILE * 2;
+  const bh = TILE;
+  for (let y = 0, r = 0; y < h; y += bh, r++) {
+    for (let x = r % 2 ? -bw / 2 : 0; x < w; x += bw) {
+      g.fillStyle(hash(x, y) > 0.5 ? 0x6a4824 : 0x62421f, 1);
+      g.fillRect(x + 2, y + 2, bw - 4, bh - 4);
+    }
+  }
+  // Bands of hieroglyphs.
+  for (let y = TILE * 3; y < h - TILE; y += TILE * 6) {
+    g.fillStyle(0x7a5630, 0.9);
+    g.fillRect(0, y, w, TILE * 1.4);
+    g.lineStyle(3, 0xb8862e, 0.6);
+    g.lineBetween(0, y, w, y);
+    g.lineBetween(0, y + TILE * 1.4, w, y + TILE * 1.4);
+    for (let x = 12, k = 0; x < w; x += 44, k++) {
+      drawHieroglyph(g, k + Math.floor(y / TILE), x, y + 14, 34, 0x3a2410, 0.75, 3);
+    }
+  }
+  // Painted columns.
+  for (let x = TILE * 4; x < w; x += TILE * 11) {
+    g.fillStyle(0x8a6234, 0.8);
+    g.fillRect(x, 0, TILE * 0.9, h);
+    g.fillStyle(0x2a8a8a, 0.55);
+    for (let y = 30; y < h; y += 90) {
+      g.fillRect(x, y, TILE * 0.9, 10);
+    }
+    g.fillStyle(0xc83a2a, 0.5);
+    for (let y = 45; y < h; y += 90) {
+      g.fillRect(x, y, TILE * 0.9, 6);
+    }
+  }
+  // Piles of gold.
+  for (let x = TILE * 2; x < w; x += TILE * 9) {
+    const px = x + hash(x, 9) * TILE * 3;
+    g.fillStyle(0xc89a2a, 0.75);
+    g.fillEllipse(px, h - 4, TILE * 2.4, TILE * 1.2);
+    g.fillStyle(0xffd860, 0.8);
+    for (let i = 0; i < 6; i++) {
+      g.fillCircle(px - 30 + hash(px, i) * 60, h - 14 - hash(i, px) * 16, 5);
+    }
+  }
+  // Outside the pyramid (when the whole pyramid fits in the map): the desert
+  // at night, with stars and the moon.
+  for (const key of outsideCells(level)) {
+    const [col, row] = key.split(',').map(Number);
+    const x = col * TILE;
+    const y = row * TILE;
+    const k = row / level.height;
+    const shade = (from, to) => Math.round(from + k * to);
+    g.fillStyle((shade(20, 40) << 16) | (shade(24, 30) << 8) | shade(60, 50), 1);
+    g.fillRect(x, y, TILE, TILE);
+    if (hash(col, row) > 0.7) {
+      g.fillStyle(0xffffff, 0.5 + hash(row, col) * 0.5);
+      g.fillCircle(x + hash(col + 1, row) * TILE, y + hash(col, row + 1) * TILE, 1.5);
+    }
+  }
+}
+
+/**
+ * Pyramid walls: big sandstone blocks laid like bricks, with dark cracks
+ * between them, and here and there a carved hieroglyph.
+ */
+export function drawSandstone(g, level, col, row, x, y) {
+  g.fillStyle(0xd9b26a, 1);
+  g.fillRect(x, y, TILE, TILE);
+  g.fillStyle(0xe6c27c, 1);
+  g.fillRect(x, y, TILE, 6);
+  g.lineStyle(2, 0x9a7434, 0.9);
+  g.lineBetween(x, y + TILE - 1, x + TILE, y + TILE - 1);
+  // Blocks are 2 tiles wide, and every other row is shifted along by one.
+  if ((col + row) % 2 === 0) {
+    g.lineBetween(x + 1, y, x + 1, y + TILE);
+  }
+  g.fillStyle(0xb8904e, 0.6);
+  g.fillCircle(x + 8 + hash(col, row) * 32, y + 14 + hash(row, col) * 26, 2);
+  if (hash(col + 3, row + 7) > 0.88) {
+    drawHieroglyph(g, Math.floor(hash(col, row + 1) * 7), x + 9, y + 9, 30, 0x8a6430, 0.9, 2.5);
+  }
+}
+
+/**
+ * In the pyramid, slippery walls are polished, gilded stone: too smooth to
+ * stick to, with a golden shine.
+ */
+function drawPolishedStone(g, level, col, row, x, y) {
+  g.fillStyle(0xe8c25a, 1);
+  g.fillRect(x, y, TILE, TILE);
+  g.fillStyle(0xfff0b0, 0.9);
+  g.fillRect(x, y, TILE, 4);
+  g.lineStyle(3, 0xffffff, 0.75);
+  g.lineBetween(x + 8, y + TILE - 8, x + 24, y + 8);
+  g.lineStyle(2, 0xb08a2a, 1);
+  g.strokeRect(x + 1, y + 1, TILE - 2, TILE - 2);
+}
+
 /** A few letters for giant alphabet blocks, as strokes in a 1 by 1 box. */
 const TOY_LETTERS = {
   A: [
@@ -1352,7 +1551,13 @@ function drawToyBlockLetters(g, level) {
 
 function isOpen(level, col, row) {
   const k = tileAt(level, col, row);
-  return k !== TileKind.WALL && k !== TileKind.ICE && k !== TileKind.EMITTER;
+  // (A pyramid's secret door looks just like the wall around it.)
+  return (
+    k !== TileKind.WALL &&
+    k !== TileKind.ICE &&
+    k !== TileKind.EMITTER &&
+    k !== TileKind.SECRET_DOOR
+  );
 }
 
 /** Walls, ice, spikes and laser emitters. Drawn once. */
@@ -1391,6 +1596,8 @@ export function drawTiles(scene, level, theme, themeName) {
           drawBirch(g, level, col, row, x, y);
         } else if (themeName === 'kitchen') {
           drawSteel(g, level, col, row, x, y);
+        } else if (themeName === 'pyramid') {
+          drawPolishedStone(g, level, col, row, x, y);
         } else if (themeName === 'computer') {
           // Slippery glass, like a screen.
           g.fillStyle(0x0a2a4a, 0.45);
@@ -1649,6 +1856,8 @@ function drawWall(g, level, theme, themeName, col, row, x, y) {
     drawToyWall(g, level, col, row, x, y);
   } else if (themeName === 'kitchen') {
     drawKitchenWall(g, level, col, row, x, y, openUp);
+  } else if (themeName === 'pyramid') {
+    drawSandstone(g, level, col, row, x, y);
   } else if (themeName === 'forest') {
     // Rich brown earth with pebbles and roots, and grass and little flowers on top.
     if (hash(col, row) > 0.6) {
