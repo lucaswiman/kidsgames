@@ -170,6 +170,38 @@
 //         too close and they buzz, then the bees chase you (they hurt if they catch you) until
 //         you get far enough away, hide in a hollow log, or they get tired; then they fly home
 //         and rest. In the forest, collect levels have you collect honey jars (P).
+// burners: stove burners { at: [col, row], width, on, off, offset } on a stove top: `width` cells
+//         (default 2) of row `row`, empty cells over a floor. Each is off for `off` seconds
+//         (default 3; it glows orange for the last second, as a warning), then hot for `on`
+//         seconds (default 2). Hot flames hurt. Burners take turns unless `offset` says otherwise.
+// blenders: blenders and mixers { at: [col, row], kind: 'blender' | 'mixer', idle, whirl, offset }
+//         standing on a counter in empty cell `at` (and the one above it, for the jar). Each rests
+//         `idle` seconds (default 3), rattles for 1, then whirls for `whirl` (default 3): it pulls
+//         on you (gently far away, harder up close; you can always stretch away) and getting
+//         sucked right in hurts.
+// rollingPins: rolling pins { at: [col, row], to, speed } that roll back and forth along a counter
+//         between `at` and column `to` (speed default 100), stopping for a moment at each end.
+//         They flatten you if they roll over you (not while they're stopped). The path must be
+//         empty, with a counter under it.
+// faucets: faucets { at: [col, row], on, off, offset, fill } hanging from whatever is above the
+//         empty cell `at`. Off for `off` seconds (default 4, dripping for the last bit as a
+//         warning), then pouring for `on` (default 3): the water falls straight down into the
+//         sink below (a run of water cells, W, with walls on both sides), which fills up `fill`
+//         tiles (default 1) and drains again when it's off. The stream and the water hurt.
+// toasters: toasters { at: [col, row], dir, toast: [col, row], width } on a counter in empty cell
+//         `at`. Touch one and it pops: it launches you `dir` (like boosters, default 'up'; it must
+//         land you somewhere you stick), and its toast flies out and lands as a sticky platform
+//         in the `width` (default 2) empty cells starting at `toast`, for good.
+// fridges: fridges { from: [col, row], to: [col, row], door: 'left' | 'right', open, closed, offset }:
+//         the inside of the fridge (its shelves are ice walls, I). The doorway is the column just
+//         outside it on the `door` side (empty cells): the door swings shut there for `closed`
+//         seconds (default 3), after rattling for a moment, then open for `open` (default 4). It
+//         waits while you're in the doorway, so it never shuts on you.
+//         In the kitchen, collect levels have you collect golden eggs (P). The boss is
+//         boss: 'bombird', the Fried Bombird: R marks its middle (it flies from side to side of
+//         its arena at that height), plus arena: { from: [col, row], to: [col, row],
+//         drop: [col, row] }: it crashes onto the arena's floor when you get into its frying
+//         pan, and you're dropped back at `drop`.
 
 export const WORLDS = [
   { id: 'lab', name: 'The Lab', theme: 'lab' },
@@ -189,6 +221,7 @@ export const WORLDS = [
   { id: 'robots', name: 'The Robot Factory', theme: 'robots' },
   { id: 'toys', name: 'The Toy Box', theme: 'toys' },
   { id: 'forest', name: 'The Forest', theme: 'forest' },
+  { id: 'kitchen', name: 'The Kitchen', theme: 'kitchen' },
 ];
 
 export const LEVELS = [
@@ -2238,6 +2271,125 @@ export const LEVELS = [
       '..S..........T...............I......C..........I##############################',
       '#########IWWIIIWWIIIIWWI######################################################',
       '##############################################################################',
+    ],
+  },
+  // ------------------------------------------------------------- THE KITCHEN
+  {
+    id: '18-1',
+    world: 'kitchen',
+    name: "Now We're Cooking",
+    type: 'normal',
+    hint: 'Stove burners glow orange, then get HOT: wait for them to cool down! Touch the toaster: POP!',
+    // Two burners on the stove, under the range hood: the only way across.
+    burners: [{ at: [13, 9] }, { at: [17, 9] }],
+    // The toaster pops you up under the cabinet, and its toast is the bridge to the door.
+    toasters: [{ at: [25, 10], toast: [30, 6] }],
+    map: [
+      'IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
+      '#...........IIIIIIIII...####...............#',
+      '#...........IIIIIIIII...####...T...........#',
+      '#...........IIIIIIIII...####...............#',
+      '#...........IIIIIIIII......................#',
+      '#....T......IIIIIIIII....................E.#',
+      '#...........IIIIIIIII............I##########',
+      '#...........IIIIIIIII............I##########',
+      '#..-----........T................I##########',
+      '#................................I##########',
+      '#...........#########..C.........I##########',
+      '#...........#########..######....I##########',
+      '#...........#########..######....I##########',
+      '#.S......)..#########..######....I##########',
+      '############################################',
+    ],
+  },
+  {
+    id: '18-2',
+    world: 'kitchen',
+    name: 'Blender Bender',
+    type: 'normal',
+    hint: "Rolling pins flatten you, so wait for one to stop! Whirling blenders and mixers suck you in: don't get too close.",
+    // Each rolling pin rolls along a whole counter you have to cross.
+    rollingPins: [
+      { at: [17, 8], to: 6 },
+      { at: [41, 6], to: 37 },
+    ],
+    // Cross the blender and the mixer while they're resting.
+    blenders: [{ at: [25, 9] }, { at: [30, 9], kind: 'mixer' }],
+    map: [
+      'IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
+      '#............................................#',
+      '#............................................#',
+      '#............................................#',
+      '#...........T................................#',
+      '#...........................T................#',
+      '#.........----.............................E.#',
+      '#....................................#########',
+      '#....................................#########',
+      '#.....############.....C.............#########',
+      '#.....############....############...#########',
+      '#.....############....############...#########',
+      '#.....############....############...#########',
+      '#.S...############....############.T.#########',
+      '##############################################',
+    ],
+  },
+  {
+    id: '18-3',
+    world: 'kitchen',
+    name: 'Chill Out',
+    type: 'normal',
+    hint: 'Climb up inside the fridge (the shelves are icy!) before its door swings shut. Cross the sink when the faucet is off!',
+    // The only way up is inside the fridge; its door swings shut now and then.
+    fridges: [{ from: [1, 3], to: [6, 14], door: 'right' }],
+    // The faucet fills the sink you have to cross.
+    faucets: [{ at: [28, 3] }],
+    map: [
+      'IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
+      '#IIIIIII..................#####..............#',
+      '########.......T..........#####..............#',
+      '#............................................#',
+      '#............................................#',
+      '#.......#############........................#',
+      '#.................................T..........#',
+      '#.IIII.......................................#',
+      '#.......................C...............E....#',
+      '#.....................I####...################',
+      '#...T.................I####WWW################',
+      '#..IIII...............I#######################',
+      '#.....................I#######################',
+      '#.....................I#######################',
+      '#.........S...........I#######################',
+      '##############################################',
+    ],
+  },
+  {
+    id: '18-4',
+    world: 'kitchen',
+    name: 'Sunny Side Up',
+    type: 'boss',
+    hint: 'Collect the golden eggs, then fight the Fried Bombird! Dodge its exploding eggs, climb the shelves and jump into its frying pan!',
+    boss: 'bombird',
+    // The Fried Bombird flies along the top of the arena (at R). Each hit drops
+    // you back on the floor at `drop`; beat it for the last golden egg.
+    arena: { from: [20, 1], to: [44, 14], drop: [32, 14] },
+    rollingPins: [{ at: [17, 8], to: 12 }],
+    map: [
+      'IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
+      '#..................I.........................I',
+      '#..................I.........................I',
+      '#....P.............I.........................I',
+      '#..-----........T..I............R............I',
+      '#..................I.........................I',
+      '#.........P........I.........................I',
+      '#.......------.....I.........................I',
+      '#..................I.....---......---....---.I',
+      '#...........######.I.........................I',
+      '#...........######.I.........................I',
+      '#...-----...######...........................#',
+      '#...........######....----....----....----...#',
+      '#.........P.######...........................#',
+      '#.S.........######...C....................E..#',
+      '##############################################',
     ],
   },
 ];

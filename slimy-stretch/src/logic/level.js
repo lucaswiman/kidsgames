@@ -135,6 +135,8 @@ export const TileKind = {
   BARK_HOLE: 53, // a hole a woodpecker pecked in a tree trunk (sticky; never in a map)
   HOLLOW_LOG: 54, // the bark of a hollow log (from def.hollowLogs; solid, sticky)
   LEAF_PILE: 55, // a safe leaf pile (from def.leafPiles; not solid, but you sink in and stick)
+  TOAST: 56, // toast that popped out of a toaster (sticky; never in a map, see kitchen.js)
+  FRIDGE_DOOR: 57, // a shut fridge door (solid, NOT sticky; never in a map, see kitchen.js)
 };
 
 // Tiles that work like one-way platforms: stretch up through them from
@@ -230,6 +232,8 @@ const SOLID = new Set([
   TileKind.MUSHROOM,
   TileKind.BARK_HOLE,
   TileKind.HOLLOW_LOG,
+  TileKind.TOAST,
+  TileKind.FRIDGE_DOOR,
 ]);
 const STICKY = new Set([
   TileKind.WALL,
@@ -264,6 +268,7 @@ const STICKY = new Set([
   TileKind.MUSHROOM,
   TileKind.BARK_HOLE,
   TileKind.HOLLOW_LOG,
+  TileKind.TOAST,
   // Webs and leaf piles are the only sticky things that aren't solid.
   TileKind.WEB,
   TileKind.LEAF_PILE,

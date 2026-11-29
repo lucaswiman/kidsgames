@@ -108,6 +108,22 @@ Climb like an inchworm!
   while one has stopped). Giant red mushrooms bounce you up high, and leaf piles are soft: you
   sink in and stick. But some leaf piles are hiding water! Those look soggy and twinkle with
   little blue sparkles. Collect honey jars, too (the bees guard them)
+- **The Kitchen:** the slime is TINY and the kitchen is GIANT: counters as tall as cliffs, wall
+  tiles bigger than houses, and a clock the size of a building. Stove burners take turns: they
+  glow orange as a warning, then roar with flames (hot burners hurt, so wait for them to cool).
+  Blenders and mixers rattle, then whirl and suck you toward them: far away it's only a gentle
+  tug, but get too close and you're sucked in (ouch!). Rolling pins roll back and forth along the
+  counters and flatten you (they stop for a moment at each end). A faucet drips as a warning,
+  then pours water into the sink and fills it up (cross when it's off and the sink has drained).
+  Touch a toaster and it pops: up you go like a spring pad, and the toast flies out and lands as a
+  platform you can stick to. The giant fridge has icy, slippery shelves inside, and its door
+  swings shut for a while, then open again (it never shuts on you). Someone left one wind-up toy
+  lying around, too. Collect golden eggs. The boss is **the Fried Bombird**: a grumpy bird with a
+  frying pan on its back that flies along the top of the arena dropping exploding eggs (watch for
+  their shadows). Climb the shelves and get into its frying pan, and down it goes, squashed under
+  its own pan! It comes back up wearing a motorcycle helmet (and then a chest plate too); its pan
+  heats up red hot sometimes (it glows orange first, so wait for it to cool), and at the end it
+  drops fried eggs that sit on the ground for 15 seconds (don't touch!)
 
 Bosses only show up in worlds that are multiples of 3. Beating a boss gives the slime new
 abilities:
@@ -140,6 +156,16 @@ abilities:
   bumping into crabs, monkeys, computer viruses, alien plants, robot arms, patrol robots or sniper
   robots smashes them for good (bosses are too tough). When it wears off you're a **double size**
   slime until you get hurt. (The rules live in `src/logic/megaSlime.js`.)
+- The Fried Bombird gives you **Slime Jet**: tap 🚀 and for 10 seconds the slime is a jetpack
+  (then it needs 20 seconds to rest; the button shows the time left, then the rest time). Hold ⬆
+  (or the up arrow or space) to spray slime down and fly up, and steer with ◀ ▶ (or the arrow
+  keys); let go and you sink gently. While it's on, tapping anywhere fires a **giant slime shot**:
+  as many as you like, they never make you smaller, and they leave nothing behind, but they still
+  do what slime shots do (power slime machines for good, wake sleeping clouds, delete viruses,
+  flip crabs, scare monkeys, and pop the Bombird's eggs). When it wears off gravity comes back: you
+  stay stuck if you're touching something sticky, otherwise you fall. You can still get hurt while
+  you fly, and that stops the jet. It can't be used while you're in pieces or Mega Slime (and Mega
+  Slime can't start while you're flying). (The rules live in `src/logic/slimeJet.js`.)
 
 ## Running it
 
@@ -367,6 +393,24 @@ into and stick to, and a token can hide in it; over water, `W`, it's a soggy pil
 squirrels with `squirrels: [{ at: [15, 4], to: 19 }]` (sitting on a branch, `-`, just under `at`,
 running along it as far as column `to`) and beehives with `hives: [{ at: [9, 9] }]` (hanging from
 the branch or ledge just above that cell). In the forest, collect levels have honey jars (`P`).
+
+Kitchen levels can have stove burners with `burners: [{ at: [13, 9], width: 2 }]` (on the stove
+top, in empty cells over the floor; add `on`, `off` and `offset` to change their timing: off 3
+seconds, glowing for the last 1 of those, then hot for 2), blenders and mixers with
+`blenders: [{ at: [25, 9] }, { at: [30, 9], kind: 'mixer' }]` (standing on a counter; add `idle`,
+`whirl` and `offset`), rolling pins with `rollingPins: [{ at: [17, 8], to: 6 }]` (they roll along
+the counter between `at` and column `to`; add `speed`), faucets with `faucets: [{ at: [28, 3] }]`
+(hanging from whatever is above that cell; the water falls straight down into the sink, a run of
+`W`, which fills up `fill` tiles, default 1, while it pours; add `on`, `off`, `offset`), toasters
+with `toasters: [{ at: [25, 10], dir: 'up', toast: [30, 6], width: 2 }]` (on a counter; it launches
+you like a spring pad, and its toast lands as a sticky platform in the empty cells at `toast`) and
+fridges with `fridges: [{ from: [1, 3], to: [6, 14], door: 'right' }]` (the inside of the fridge,
+with ice walls for its shelves; the doorway is the column just outside it on the `door` side, which
+must be empty: the door swings shut there for 3 seconds every 4; add `open`, `closed` and
+`offset`). In the kitchen, collect levels have golden eggs (`P`). The Fried Bombird is
+`boss: 'bombird'`, with `R` where it flies (its middle) and
+`arena: { from: [20, 1], to: [44, 14], drop: [32, 14] }`: it flies from side to side of the arena
+at the height of `R`, crashes onto the arena's floor, and drops you back at `drop` after each hit.
 
 Every row of a map must be the same length. Then run `npm test`: the tests play every level
 automatically and tell you if the exit or any token can't be reached.

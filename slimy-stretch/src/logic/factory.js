@@ -248,10 +248,18 @@ export class FactoryStuff {
     for (const m of this.slimeMachines) {
       if (!m.powered) {
         // A blob of slime that flies (or slides) into the shot side powers it up.
+        // (A giant Slime Jet shot only splats, so it counts when it splats on it.)
         const blob = blobs.find(
-          b => (b.state === 'flying' || b.state === 'falling') && dist(b, m.shotFace) < TILE * 0.6
+          b =>
+            (b.state === 'flying' || b.state === 'falling' || b.state === 'splat') &&
+            dist(b, m.shotFace) < TILE * 0.6
         );
-        if (blob) {
+        if (blob && blob.giant) {
+          // A giant shot powers it up for good: there's no blob to get back.
+          blob.state = 'used';
+          m.powered = true;
+          this.events.push({ type: 'power', x: m.x, y: m.y });
+        } else if (blob) {
           blob.inMachine = true;
           blob.state = 'inMachine';
           blob.x = m.x;

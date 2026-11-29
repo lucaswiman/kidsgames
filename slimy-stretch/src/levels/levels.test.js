@@ -16,6 +16,16 @@ import { simulateJack, toppleNow } from '../logic/toys.js';
 import { circleHitsDeadly } from '../logic/collision.js';
 import { woodpeckerPerches } from '../logic/forest.js';
 import {
+  kitchenBlenders,
+  kitchenBurners,
+  kitchenFaucets,
+  kitchenFridges,
+  kitchenToasters,
+  simulateToaster,
+  toastCells,
+} from '../logic/kitchen.js';
+import { BombirdBoss, PAN_DEPTH, PAN_HALF, PAN_RISE } from '../logic/bombirdBoss.js';
+import {
   balloonPath,
   BASKET_SIT,
   KITE_STRING,
@@ -52,6 +62,32 @@ describe('levels', () => {
         expect(bosses.length).toBe(0);
       }
     });
+  });
+
+  it('has just one lone wind-up toy in the kitchen, and nothing else from the forest or toy box', () => {
+    const kitchen = LEVELS.filter(l => l.world === 'kitchen');
+    const notHere = [
+      'woodpeckers',
+      'mushrooms',
+      'hollowLogs',
+      'rollingLogs',
+      'leafPiles',
+      'squirrels',
+      'hives',
+      'jacks',
+      'towers',
+      'balls',
+      'trains',
+    ];
+    for (const def of kitchen) {
+      for (const field of notHere) {
+        expect(def[field]).toBeUndefined();
+      }
+      expect(def.chaser?.kind).not.toBe('bear');
+      expect(def.map.join('')).not.toMatch(/[7`]/);
+    }
+    const windups = kitchen.map(def => parseLevel(def).windups.length);
+    expect(windups.reduce((a, b) => a + b, 0)).toBe(1);
   });
 
   for (const def of LEVELS) {
@@ -440,6 +476,149 @@ describe('levels', () => {
             row++;
           }
           expect(row).toBeLessThan(level.height);
+        }
+      });
+
+      it('has its kitchen things in sensible places', () => {
+        const empty = (col, row) => def.map[row]?.[col] === '.';
+        const solidUnder = (col, row) => isSolidKind(tileAt(level, col, row + 1));
+        for (const b of kitchenBurners(def)) {
+          // Burners sit on a stove top.
+          for (let k = 0; k < b.width; k++) {
+            expect(empty(b.col + k, b.row)).toBe(true);
+            expect(solidUnder(b.col + k, b.row)).toBe(true);
+          }
+        }
+        for (const b of kitchenBlenders(def)) {
+          // Blenders and mixers stand on a counter, with room for their jar.
+          expect(empty(b.col, b.row)).toBe(true);
+          expect(empty(b.col, b.row - 1)).toBe(true);
+          expect(solidUnder(b.col, b.row)).toBe(true);
+        }
+        for (const p of def.rollingPins || []) {
+          // A rolling pin rolls along a counter, through open space.
+          const [row, c0, c1] = [p.at[1], ...[p.at[0], p.to].sort((a, b) => a - b)];
+          for (let col = c0; col <= c1; col++) {
+            expect(empty(col, row)).toBe(true);
+            expect(solidUnder(col, row)).toBe(true);
+          }
+        }
+        for (const f of kitchenFaucets(level)) {
+          // A faucet hangs from something, and pours into a sink with walls
+          // on both sides (high enough for the water to fill it up).
+          expect(empty(f.col, f.row)).toBe(true);
+          expect(isSolidKind(tileAt(level, f.col, f.row - 1))).toBe(true);
+          expect(f.sink).toBeTruthy();
+          for (let k = 0; k <= Math.ceil(f.fill); k++) {
+            expect(isSolidKind(tileAt(level, f.sink.from - 1, f.sink.row - k))).toBe(true);
+            expect(isSolidKind(tileAt(level, f.sink.to + 1, f.sink.row - k))).toBe(true);
+          }
+        }
+        const cellOf = p => `${Math.floor(p.x / TILE)},${Math.floor(p.y / TILE)}`;
+        const things = new Set(
+          [level.start, level.exit, ...level.tokens, ...level.cores, ...level.checkpoints]
+            .filter(Boolean)
+            .map(cellOf)
+        );
+        for (const t of kitchenToasters(def)) {
+          // A toaster sits on a counter and pops you somewhere you stick, and
+          // its toast lands in empty space without burying anything.
+          expect(empty(t.col, t.row)).toBe(true);
+          expect(solidUnder(t.col, t.row)).toBe(true);
+          expect(simulateToaster(level, t)).toBeTruthy();
+          for (const c of toastCells(t)) {
+            expect(empty(c.col, c.row)).toBe(true);
+            expect(things.has(`${c.col},${c.row}`)).toBe(false);
+          }
+        }
+        for (const f of kitchenFridges(def)) {
+          // A fridge's doorway is open (until its door swings shut), and stands on the floor.
+          for (const c of f.cells) {
+            expect(empty(c.col, c.row) || def.map[c.row][c.col] === 'S').toBe(true);
+          }
+          expect(solidUnder(f.doorCol, f.r1)).toBe(true);
+        }
+      });
+
+      if (def.boss === 'bombird') {
+        it("lets you get into the Fried Bombird's frying pan", { timeout: 90000 }, () => {
+          const bird = new BombirdBoss(level);
+          // It starts in its arena, and drops you back safely on its floor after a hit.
+          expect(bird.inArena(level.robot)).toBe(true);
+          const drop = simulateDrop(level, bird.drop);
+          expect(drop).toBeTruthy();
+          expect(bird.inArena(drop)).toBe(true);
+          // Somewhere along its flight, its pan can be reached (from the arena
+          // and again from where it drops you), and you can still get to the
+          // golden egg it lays and out of the door.
+          const pans = [];
+          for (let x = bird.minX; x <= bird.maxX; x += TILE / 2) {
+            pans.push({ x, y: bird.flyY - PAN_RISE - PAN_DEPTH / 2 });
+          }
+          const reach = PAN_HALF / 2;
+          const result = solveLevel(level);
+          result.canTouch = (p, r) => result.touchersOf(p, r).length > 0;
+          expect(pans.some(p => result.canTouch(p, reach))).toBe(true);
+          const after = solveLevel({ ...level, solverStart: drop, solverState: result.state });
+          after.canTouch = (p, r) => after.touchersOf(p, r).length > 0;
+          expect(pans.some(p => after.canTouch(p, reach))).toBe(true);
+          expect(after.exit).toBe(true);
+          const prize = { x: bird.minX, y: bird.floorY - TILE / 2 };
+          expect(after.canTouch(prize, ITEM_RADIUS)).toBe(true);
+          expect(after.canTouch({ ...prize, x: bird.maxX }, ITEM_RADIUS)).toBe(true);
+        });
+      }
+
+      it('needs its kitchen things', { timeout: 90000 }, async () => {
+        // Each kitchen thing in a level has to matter. Without its toaster (or
+        // without its toast), the door can't be reached. Burners, blenders,
+        // rolling pins, faucets and fridges only get in the way, so instead:
+        // if each one could never be passed (its cells were lava), the door
+        // couldn't be reached either. So you have to deal with every one.
+        const finished = r => r.exit && r.cores.every(Boolean);
+        const blocked = cells => {
+          const l = parseLevel(def);
+          for (const c of cells) {
+            l.tiles[c.row][c.col] = TileKind.LAVA;
+          }
+          return finished(solveLevel(l));
+        };
+        const row = (col, r, width) =>
+          Array.from({ length: width }, (_, k) => ({ col: col + k, row: r }));
+        const toasters = def.toasters || [];
+        if (toasters.length) {
+          expect(finished(solveLevel(parseLevel({ ...def, toasters: [] })))).toBe(false);
+          const noToast = toasters.map(t => ({ ...t, toast: undefined }));
+          expect(finished(solveLevel(parseLevel({ ...def, toasters: noToast })))).toBe(false);
+        }
+        if (def.type === 'boss') {
+          return;
+        }
+        const obstacles = [
+          ...kitchenBurners(def).map(b => row(b.col, b.row, b.width)),
+          ...kitchenBlenders(def).map(b => [{ col: b.col, row: b.row }]),
+          ...(def.rollingPins || []).map(p => {
+            const [c0, c1] = [p.at[0], p.to].sort((a, b) => a - b);
+            return row(c0, p.at[1], c1 - c0 + 1);
+          }),
+          ...kitchenFaucets(level).map(f => {
+            const cells = [];
+            for (let r = f.row; r * TILE < f.floor; r++) {
+              cells.push({ col: f.col, row: r });
+            }
+            return cells;
+          }),
+          ...kitchenFridges(def).map(f => {
+            const cells = [];
+            for (let r = f.r0; r <= f.r1; r++) {
+              cells.push(...row(f.c0, r, f.c1 - f.c0 + 1));
+            }
+            return cells;
+          }),
+        ];
+        for (const cells of obstacles) {
+          await new Promise(resolve => setTimeout(resolve, 0));
+          expect(blocked(cells)).toBe(false);
         }
       });
 

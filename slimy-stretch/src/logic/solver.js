@@ -69,6 +69,14 @@ import {
 import { SPRING_ENTER, simulateSpring, TUBE_GRAB } from './robots.js';
 import { JACK_ENTER, simulateJack, TOWER_TOUCH, toppleNow } from './toys.js';
 import { peckHole, WOODPECKER_WAKE, woodpeckerPerches } from './forest.js';
+import {
+  kitchenFaucets,
+  kitchenToasters,
+  landToast,
+  sinkCells,
+  simulateToaster,
+  TOASTER_ENTER,
+} from './kitchen.js';
 
 const CANNON_ANGLES = 72;
 
@@ -128,8 +136,15 @@ const CANNON_ANGLES = 72;
  * there once you can get close enough to wake it up (it pecks them all in a
  * few seconds, and they stay). Squirrels' acorns, bees and rolling logs only
  * set you back, so they're ignored (you can wait for them, outrun the bees,
- * or hide from them in a hollow log). Boss fights and Mega Slime are never
- * needed to reach anything.
+ * or hide from them in a hollow log). In the kitchen, toasters work like
+ * rocket boosters, and once you can touch one its toast is out, as a sticky
+ * platform where it lands. Stove burners, blenders, mixers and rolling pins
+ * are on timers (or only set you back), so they're ignored, and fridge doors
+ * count as open (they wait for you to get out of the way, and you can wait
+ * for them). A sink counts as full (it fills up whenever its faucet pours),
+ * and the faucet's stream is on a timer, so it's ignored. Fridge shelves are
+ * ice walls. Boss fights, Mega Slime and Slime Jet are never needed to reach
+ * anything.
  */
 
 const DIRECTIONS = 32;
@@ -413,6 +428,11 @@ function explore(level, seeds = null) {
       enter: JACK_ENTER,
       landing: simulateJack(level, j),
     })),
+    ...kitchenToasters(level.def).map(t => ({
+      ...t,
+      enter: TOASTER_ENTER,
+      landing: simulateToaster(level, t),
+    })),
   ];
   // Zero gravity: letting go of a stretch in the air floats you off.
   const flings = new Map();
@@ -670,7 +690,8 @@ function exploreWithGravity(level) {
  * closed. Leafy traps are just holes: they break as soon as you touch them.
  * Haunted furniture is where it starts out, and pop-up windows are open.
  * Toppled towers of toy blocks (`toppled`, in the order they fell) have
- * fallen over.
+ * fallen over. Toasters that have popped (`toasted`) have their toast out,
+ * and sinks are full.
  */
 function levelView(
   level,
@@ -680,7 +701,8 @@ function levelView(
   woken = [],
   withered = null,
   toppled = new Set(),
-  pecked = new Set()
+  pecked = new Set(),
+  toasted = new Set()
 ) {
   const tiles = level.tiles.map(row => row.map(k => (k === TileKind.LEAFY ? TileKind.EMPTY : k)));
   // The middle of a black hole hurts, and so does an alien plant until a
@@ -744,6 +766,20 @@ function levelView(
       }
     }
   });
+  if (level.def.toasters) {
+    kitchenToasters(level.def).forEach((t, i) => {
+      if (toasted.has(i)) {
+        landToast(view, t);
+      }
+    });
+  }
+  if (level.def.faucets) {
+    for (const f of kitchenFaucets(level)) {
+      for (const c of sinkCells(f)) {
+        tiles[c.row][c.col] = TileKind.WATER;
+      }
+    }
+  }
   return view;
 }
 
@@ -779,6 +815,8 @@ export function solveLevel(level) {
   const withered = new Set(before.withered);
   const toppled = new Set(before.toppled);
   const pecked = new Set(before.pecked);
+  const toasted = new Set(before.toasted);
+  const toasters = kitchenToasters(level.def);
   const woodpeckers = (level.def.woodpeckers || []).map(wp => woodpeckerPerches(level, wp)[0]);
   let view;
   let result;
@@ -797,7 +835,8 @@ export function solveLevel(level) {
       clouds.filter((_c, i) => woken.has(i)),
       withered,
       toppled,
-      pecked
+      pecked,
+      toasted
     );
     result = exploreWithGravity(view);
     let changed = false;
@@ -853,6 +892,13 @@ export function solveLevel(level) {
         changed = true;
       }
     });
+    // Touch a toaster and it pops: its toast lands as a platform.
+    toasters.forEach((t, i) => {
+      if (!toasted.has(i) && result.canTouch(t, TOASTER_ENTER - END_RADIUS)) {
+        toasted.add(i);
+        changed = true;
+      }
+    });
     if (!changed) {
       break;
     }
@@ -882,7 +928,9 @@ export function solveLevel(level) {
     towers: (level.towers || []).map((_t, i) => toppled.has(i)),
     // Woodpeckers you can wake up (so their holes get pecked).
     woodpeckers: woodpeckers.map((_w, i) => pecked.has(i)),
-    state: { eaten, openColors, powered, woken, withered, toppled, pecked },
+    // Toasters you can pop (so their toast is out).
+    toasters: toasters.map((_t, i) => toasted.has(i)),
+    state: { eaten, openColors, powered, woken, withered, toppled, pecked, toasted },
   };
 }
 

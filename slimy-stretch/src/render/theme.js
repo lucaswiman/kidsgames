@@ -167,6 +167,17 @@ export const THEMES = {
     fluidTop: 0x9fd2ff,
     text: '#ffffff',
   },
+  kitchen: {
+    skyTop: 0xfff1d0,
+    skyBottom: 0xf3d9a8,
+    grid: null,
+    wall: 0xc98d55,
+    wallDark: 0x8a5a30,
+    wallLight: 0xeabd88,
+    fluid: 0x5aa8e0,
+    fluidTop: 0xd8f2ff,
+    text: '#ffffff',
+  },
   forest: {
     skyTop: 0x9fd8e8,
     skyBottom: 0xe6f2c8,
@@ -331,6 +342,8 @@ export function drawBackdrop(scene, level, theme, themeName) {
     drawToysBackdrop(g, level);
   } else if (themeName === 'forest') {
     drawForestBackdrop(g, level);
+  } else if (themeName === 'kitchen') {
+    drawKitchenBackdrop(g, level);
   } else if (themeName === 'canyon') {
     // Far-away flat-topped mesas.
     g.fillStyle(0xb85a36, 0.35);
@@ -1002,6 +1015,211 @@ function drawForestBackdrop(g, level) {
   }
 }
 
+/**
+ * The kitchen, where the slime is TINY: one giant wall tile is bigger than
+ * the whole screen is tall... almost. Huge square tiles on the wall behind
+ * (each one 4 by 4 game tiles, with thick grout lines), a giant sunny window
+ * with checked curtains, a wall clock the size of a house, a giant outlet,
+ * and enormous spoons, ladles and spatulas hanging from a rail.
+ */
+function drawKitchenBackdrop(g, level) {
+  const w = level.pixelWidth;
+  const h = level.pixelHeight;
+  const big = TILE * 4;
+  // Giant wall tiles, with a little shine on each one.
+  for (let y = 0; y < h; y += big) {
+    for (let x = 0; x < w; x += big) {
+      const light = ((x + y) / big) % 2 === 0;
+      g.fillStyle(light ? 0xfff8e6 : 0xfbeccb, 0.9);
+      g.fillRect(x + 4, y + 4, big - 8, big - 8);
+      g.fillStyle(0xffffff, 0.5);
+      g.fillRect(x + 14, y + 14, big * 0.35, 8);
+      g.fillRect(x + 14, y + 14, 8, big * 0.25);
+    }
+  }
+  g.lineStyle(8, 0xd8c39a, 0.7);
+  for (let x = 0; x <= w; x += big) {
+    g.lineBetween(x, 0, x, h);
+  }
+  for (let y = 0; y <= h; y += big) {
+    g.lineBetween(0, y, w, y);
+  }
+  // A giant window with a sunny garden outside, and checked curtains.
+  const wx = TILE * 6 + hash(level.width, 1) * TILE * 6;
+  const wy = TILE * 1.2;
+  const ww = TILE * 9;
+  const wh = TILE * 6;
+  g.fillStyle(0x9fd8f8, 0.85);
+  g.fillRect(wx, wy, ww, wh);
+  g.fillStyle(0xfff6a0, 0.9);
+  g.fillCircle(wx + ww * 0.75, wy + wh * 0.3, 40);
+  g.fillStyle(0x7ac26a, 0.8);
+  g.fillEllipse(wx + ww * 0.3, wy + wh, ww * 0.7, wh * 0.5);
+  g.fillEllipse(wx + ww * 0.8, wy + wh, ww * 0.6, wh * 0.4);
+  g.lineStyle(14, 0xffffff, 0.95);
+  g.strokeRect(wx, wy, ww, wh);
+  g.lineBetween(wx + ww / 2, wy, wx + ww / 2, wy + wh);
+  g.lineBetween(wx, wy + wh / 2, wx + ww, wy + wh / 2);
+  for (const side of [-1, 1]) {
+    const cx = side < 0 ? wx - TILE * 0.6 : wx + ww - TILE * 0.9;
+    for (let yy = 0; yy < wh + TILE; yy += 24) {
+      for (let xx = 0; xx < TILE * 1.5; xx += 24) {
+        const red = (xx / 24 + yy / 24) % 2 === 0;
+        g.fillStyle(red ? 0xe84a4a : 0xffffff, 0.85);
+        g.fillRect(cx + xx, wy - 20 + yy, 24, 24);
+      }
+    }
+  }
+  g.fillStyle(0xb07a40, 1);
+  g.fillRoundedRect(wx - TILE, wy - 30, ww + TILE * 2, 14, 7);
+  // A wall clock as big as a house.
+  const cx = wx + ww + TILE * 6;
+  if (cx < w - TILE * 3) {
+    const cy = TILE * 3.5;
+    g.fillStyle(0xe84a4a, 0.9);
+    g.fillCircle(cx, cy, TILE * 2.2);
+    g.fillStyle(0xffffff, 1);
+    g.fillCircle(cx, cy, TILE * 1.9);
+    g.fillStyle(0x3a2a20, 1);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      g.fillCircle(cx + Math.cos(a) * TILE * 1.6, cy + Math.sin(a) * TILE * 1.6, 6);
+    }
+    g.lineStyle(10, 0x3a2a20, 1);
+    g.lineBetween(cx, cy, cx + TILE * 0.9, cy - TILE * 0.6);
+    g.lineStyle(6, 0x3a2a20, 1);
+    g.lineBetween(cx, cy, cx - TILE * 0.2, cy + TILE * 1.4);
+    g.fillCircle(cx, cy, 8);
+  }
+  // Enormous utensils hanging from a rail.
+  const rx = w * 0.62;
+  g.lineStyle(10, 0xa0a8b0, 0.8);
+  g.lineBetween(rx - TILE * 3, TILE * 0.8, rx + TILE * 5, TILE * 0.8);
+  const utensils = ['spoon', 'spatula', 'ladle', 'whisk'];
+  utensils.forEach((u, i) => {
+    const ux = rx - TILE * 2 + i * TILE * 2;
+    const top = TILE * 0.8;
+    g.fillStyle(0x8a929c, 0.7);
+    g.fillCircle(ux, top + 8, 9);
+    g.fillStyle(u === 'spatula' ? 0x3a3a40 : 0xb8c0c8, 0.75);
+    g.fillRoundedRect(ux - 7, top + 12, 14, TILE * 3, 6);
+    const end = top + TILE * 3 + 10;
+    if (u === 'spoon') {
+      g.fillEllipse(ux, end + 26, 46, 64);
+    } else if (u === 'ladle') {
+      g.fillCircle(ux, end + 30, 34);
+    } else if (u === 'spatula') {
+      g.fillRoundedRect(ux - 30, end, 60, 70, 10);
+    } else {
+      g.lineStyle(5, 0xb8c0c8, 0.75);
+      for (let k = -2; k <= 2; k++) {
+        g.strokeEllipse(ux, end + 34, 16 + Math.abs(k) * 14, 76);
+      }
+    }
+  });
+  // A giant outlet low on the wall.
+  const ox = w * 0.35;
+  const oy = h - TILE * 5;
+  g.fillStyle(0xffffff, 0.9);
+  g.fillRoundedRect(ox, oy, TILE * 1.6, TILE * 2.4, 10);
+  g.fillStyle(0x6a6050, 0.8);
+  for (const dy of [0.6, 1.5]) {
+    g.fillRect(ox + TILE * 0.45, oy + TILE * dy, 8, 22);
+    g.fillRect(ox + TILE * 1.0, oy + TILE * dy, 8, 22);
+  }
+}
+
+/**
+ * Kitchen walls: the floor is giant black and white floor tiles (each one 2
+ * by 2 game tiles); everything else is huge wooden cabinets with panelled
+ * doors and big round knobs, with a thick speckled marble countertop on top.
+ */
+function drawKitchenWall(g, level, col, row, x, y, openUp) {
+  if (row === level.height - 1) {
+    const dark = (Math.floor(col / 2) + Math.floor(row / 2)) % 2 === 0;
+    g.fillStyle(dark ? 0x2e2a30 : 0xf4f0e8, 1);
+    g.fillRect(x, y, TILE, TILE);
+    if (col % 2 === 0) {
+      g.fillStyle(dark ? 0x46404a : 0xffffff, 0.6);
+      g.fillRect(x + 6, y + 6, 18, 4);
+    }
+    if (openUp) {
+      g.fillStyle(0x9a8a7a, 1);
+      g.fillRect(x, y, TILE, 3);
+    }
+    return;
+  }
+  // Cabinet doors: each door is 2 by 2 tiles, with a panel and a knob.
+  const left = col % 2 === 0;
+  const top = row % 2 === 0;
+  g.lineStyle(3, 0x8a5a30, 0.7);
+  g.lineBetween(
+    left ? x + 2 : x + TILE - 2,
+    top ? y + 8 : y,
+    left ? x + 2 : x + TILE - 2,
+    top ? y + TILE : y + TILE - 8
+  );
+  g.fillStyle(0xb47a46, 0.8);
+  g.fillRect(left ? x + 10 : x, top ? y + 14 : y, TILE - 10, TILE - 14);
+  if (!left && !top) {
+    g.fillStyle(0xf0d070, 1);
+    g.fillCircle(x + 8, y + 10, 6);
+    g.fillStyle(0xffffff, 0.6);
+    g.fillCircle(x + 6, y + 8, 2);
+  }
+  if (openUp) {
+    // A thick marble countertop.
+    g.fillStyle(0xe6e2dc, 1);
+    g.fillRect(x - 1, y, TILE + 2, 14);
+    g.fillStyle(0xffffff, 1);
+    g.fillRect(x - 1, y, TILE + 2, 4);
+    g.fillStyle(0x9a948c, 1);
+    g.fillRect(x - 1, y + 12, TILE + 2, 3);
+    g.fillStyle(0x8a847c, 0.7);
+    for (let i = 0; i < 3; i++) {
+      g.fillCircle(x + 6 + hash(col + i, row) * 36, y + 6 + hash(row, col + i) * 5, 1.5);
+    }
+  }
+}
+
+/**
+ * In the kitchen, slippery walls are shiny stainless steel (the sides of
+ * giant appliances), with a streak of shine. (Inside a fridge they're icy
+ * glass shelves; the kitchen view draws the frost on those.)
+ */
+function drawSteel(g, level, col, row, x, y) {
+  g.fillStyle(0xc4ccd4, 1);
+  g.fillRect(x, y, TILE, TILE);
+  g.fillStyle(0xdde3ea, 1);
+  g.fillRect(x, y, TILE / 2, TILE);
+  g.lineStyle(3, 0xffffff, 0.8);
+  g.lineBetween(x + 8, y + TILE - 6, x + 22, y + 6);
+  g.lineStyle(2, 0x8a949e, 0.8);
+  if (tileAt(level, col, row - 1) !== TileKind.ICE) {
+    g.lineBetween(x, y + 1, x + TILE, y + 1);
+  }
+  if (tileAt(level, col, row + 1) !== TileKind.ICE) {
+    g.lineBetween(x, y + TILE - 1, x + TILE, y + TILE - 1);
+  }
+}
+
+/** In the kitchen, one-way platforms are wooden shelves on brackets. */
+function drawKitchenShelf(g, level, col, row, x, y) {
+  g.fillStyle(0xa86e3c, 1);
+  g.fillRect(x, y, TILE, 10);
+  g.fillStyle(0xd09a62, 1);
+  g.fillRect(x, y, TILE, 3);
+  const end = c => tileAt(level, c, row) !== TileKind.PLATFORM;
+  g.fillStyle(0x6a6a72, 1);
+  if (end(col - 1) || end(col + 1) || col % 3 === 0) {
+    // A metal bracket under the shelf.
+    g.fillTriangle(x + 18, y + 10, x + 30, y + 10, x + 24, y + 26);
+  }
+  // Little arrows show you can come up through it.
+  g.fillStyle(0xffffff, 0.35);
+  g.fillTriangle(x + 24, y + 14, x + 18, y + 22, x + 30, y + 22);
+}
+
 /** A few letters for giant alphabet blocks, as strokes in a 1 by 1 box. */
 const TOY_LETTERS = {
   A: [
@@ -1171,6 +1389,8 @@ export function drawTiles(scene, level, theme, themeName) {
           g.strokeRect(x + 1, y + 1, TILE - 2, TILE - 2);
         } else if (themeName === 'forest') {
           drawBirch(g, level, col, row, x, y);
+        } else if (themeName === 'kitchen') {
+          drawSteel(g, level, col, row, x, y);
         } else if (themeName === 'computer') {
           // Slippery glass, like a screen.
           g.fillStyle(0x0a2a4a, 0.45);
@@ -1183,6 +1403,8 @@ export function drawTiles(scene, level, theme, themeName) {
       } else if (kind === TileKind.PLATFORM) {
         if (themeName === 'forest') {
           drawBranch(g, level, col, row, x, y);
+        } else if (themeName === 'kitchen') {
+          drawKitchenShelf(g, level, col, row, x, y);
         } else {
           drawPlatform(g, x, y);
         }
@@ -1425,6 +1647,8 @@ function drawWall(g, level, theme, themeName, col, row, x, y) {
     }
   } else if (themeName === 'toys') {
     drawToyWall(g, level, col, row, x, y);
+  } else if (themeName === 'kitchen') {
+    drawKitchenWall(g, level, col, row, x, y, openUp);
   } else if (themeName === 'forest') {
     // Rich brown earth with pebbles and roots, and grass and little flowers on top.
     if (hash(col, row) > 0.6) {

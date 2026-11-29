@@ -54,6 +54,9 @@ import { RobotsStuff } from '../logic/robots.js';
 import { BoxerBoss } from '../logic/boxerBoss.js';
 import { ToysStuff } from '../logic/toys.js';
 import { ForestStuff } from '../logic/forest.js';
+import { KitchenStuff } from '../logic/kitchen.js';
+import { BombirdBoss } from '../logic/bombirdBoss.js';
+import { SlimeJet } from '../logic/slimeJet.js';
 import { MegaSlime, parkSlime, shrinkBack, smashBlock, smashEnemies } from '../logic/megaSlime.js';
 import { SuperStretch } from '../logic/superStretch.js';
 import { SAFE_TIME } from '../logic/split.js';
@@ -61,6 +64,7 @@ import { drawScale, reachScale, REGULAR, SlimePieces } from '../logic/sizes.js';
 import {
   hasCaveRewards,
   hasMegaSlime,
+  hasSlimeJet,
   hasSplit,
   hasSuperStretch,
   hasTongue,
@@ -108,6 +112,14 @@ import {
 import { drawBear, drawToysBehind, drawToysOver, drawToysTiles } from '../render/toysView.js';
 import { drawForestBehind, drawForestOver, drawForestTiles } from '../render/forestView.js';
 import {
+  drawBombird,
+  drawGiantShot,
+  drawKitchenBehind,
+  drawKitchenOver,
+  drawKitchenTiles,
+  drawSlimeJet,
+} from '../render/kitchenView.js';
+import {
   makeButton,
   makeHoldButton,
   makeIconButton,
@@ -131,6 +143,7 @@ const PRIZES = {
   haunted: { texture: 'pumpkin', name: 'pumpkin', label: 'Pumpkins' },
   computer: { texture: 'microchip', name: 'microchip', label: 'Chips' },
   forest: { texture: 'honey', name: 'honey jar', label: 'Honey' },
+  kitchen: { texture: 'goldenegg', name: 'golden egg', label: 'Eggs' },
 };
 
 export default class GameScene extends Phaser.Scene {
@@ -165,6 +178,7 @@ export default class GameScene extends Phaser.Scene {
     this.robots = new RobotsStuff(this.level, this.sky);
     this.toys = new ToysStuff(this.level, this.sky);
     this.forest = new ForestStuff(this.level);
+    this.kitchen = new KitchenStuff(this.level);
     this.isBoss = this.def.type === 'boss';
 
     drawBackground(this, this.theme);
@@ -224,11 +238,17 @@ export default class GameScene extends Phaser.Scene {
     this.kingClaw = this.isBoss && this.def.boss === 'kingclaw' ? new KingClaw(this.level) : null;
     this.boxer =
       this.isBoss && this.def.boss === 'boxer' ? new BoxerBoss(this.level, this.canyon) : null;
+    this.bombird = this.isBoss && this.def.boss === 'bombird' ? new BombirdBoss(this.level) : null;
     this.boss =
-      this.isBoss && !this.crystal && !this.bigMachine && !this.kingClaw && !this.boxer
+      this.isBoss &&
+      !this.crystal &&
+      !this.bigMachine &&
+      !this.kingClaw &&
+      !this.boxer &&
+      !this.bombird
         ? new Boss(this.level)
         : null;
-    if (this.boxer && this.level.exit) {
+    if ((this.boxer || this.bombird) && this.level.exit) {
       this.addCrateCore();
     }
     // Split (the reward for beating the big machine): getting hurt splits the
@@ -248,6 +268,11 @@ export default class GameScene extends Phaser.Scene {
     this.megaHeld = { left: false, right: false };
     this.megaHurt = null;
     this.megaKeys = this.input.keyboard ? this.input.keyboard.createCursorKeys() : null;
+    // Slime Jet (the reward for beating the Fried Bombird): fly for 10 seconds.
+    this.hasSlimeJet = UNLOCK_ALL || hasSlimeJet(loadProgress());
+    this.jet = new SlimeJet();
+    this.jetHeld = { left: false, right: false, up: false };
+    this.jetSprayTimer = 0;
     this.blasts = [];
     this.createDarkness();
     this.bombSprites = new Map();
@@ -384,6 +409,21 @@ export default class GameScene extends Phaser.Scene {
       ];
       this.showMegaControls(false);
     }
+    if (this.hasSlimeJet) {
+      this.jetButton = makeIconButton(this, GAME_WIDTH - 380, GAME_HEIGHT - 60, '🚀', () =>
+        this.startJet()
+      );
+      // Steer and fly buttons, only there while the jet is on (hold them down).
+      const held = side => down => {
+        this.jetHeld[side] = down;
+      };
+      this.jetControls = [
+        makeHoldButton(this, 100, GAME_HEIGHT - 110, '◀', held('left')),
+        makeHoldButton(this, 250, GAME_HEIGHT - 110, '▶', held('right')),
+        makeHoldButton(this, GAME_WIDTH - 110, GAME_HEIGHT - 200, '⬆', held('up'), 130),
+      ];
+      this.showJetControls(false);
+    }
 
     if (this.isBoss) {
       this.bossBar = this.add.graphics().setScrollFactor(0).setDepth(200);
@@ -407,6 +447,9 @@ export default class GameScene extends Phaser.Scene {
     if (this.boxer) {
       return 'BOXER BOT';
     }
+    if (this.bombird) {
+      return 'THE FRIED BOMBIRD';
+    }
     return this.kingClaw ? 'KING CLAW' : 'ROBOT';
   }
 
@@ -423,6 +466,10 @@ export default class GameScene extends Phaser.Scene {
     };
     if (!this.mega.ready) {
       nope(null);
+      return;
+    }
+    if (this.jet.active) {
+      nope("You can't go MEGA while you're flying!");
       return;
     }
     if (this.pieces.count > 1) {
@@ -454,6 +501,113 @@ export default class GameScene extends Phaser.Scene {
     sfx.mega();
     this.cameras.main.shake(300, 0.01);
     this.hintOnce('mega', 'MEGA SLIME! Walk with ◀ ▶ and jump with ⬆. Nothing can hurt you!', 2600);
+  }
+
+  /** Tap 🚀: turn on Slime Jet, if it's rested. */
+  startJet() {
+    if (this.status !== 'playing' || this.jet.active) {
+      return;
+    }
+    const nope = message => {
+      sfx.locked();
+      if (message) {
+        this.showBanner(message, 1600);
+      }
+    };
+    if (!this.jet.ready) {
+      nope(null);
+      return;
+    }
+    if (this.mega.active) {
+      nope("Mega Slime can't fly! Wait until you're a slime again.");
+      return;
+    }
+    if (this.pieces.count > 1) {
+      nope('Bring your pieces together first!');
+      return;
+    }
+    if (!this.jet.start(this.level, this.slime)) {
+      nope("You can't fly right now!");
+      return;
+    }
+    // No stretching, tongue, normal shots or Super Stretch while you fly: tapping
+    // fires GIANT slime shots instead.
+    this.activePointer = null;
+    this.pumping = false;
+    this.tongue.state = 'idle';
+    this.armTongue(false);
+    if (this.shotButton) {
+      this.armShot(false);
+    }
+    if (this.superButton) {
+      this.armSuper(false);
+    }
+    this.superStretch.cancel();
+    this.showJetControls(true);
+    sfx.jetOn();
+    this.hintOnce(
+      'jet',
+      'SLIME JET! Hold ⬆ to fly, ◀ ▶ to steer. Tap anywhere for GIANT slime shots!',
+      2800
+    );
+  }
+
+  /** Slime Jet wore off (or you got hurt): gravity is back. */
+  endJet(message = true) {
+    this.showJetControls(false);
+    if (message) {
+      sfx.shrink();
+      this.showBanner('The jet ran out! Gravity is back.', 1600);
+    }
+  }
+
+  showJetControls(visible) {
+    for (const button of this.jetControls || []) {
+      button.release();
+      button.setVisible(visible);
+      if (visible) {
+        button.setInteractive();
+      } else {
+        button.disableInteractive();
+      }
+    }
+    this.jetHeld = { left: false, right: false, up: false };
+  }
+
+  updateJetButton() {
+    if (!this.jetButton) {
+      return;
+    }
+    const jet = this.jet;
+    let label = '🚀';
+    if (jet.active) {
+      label = `${Math.ceil(jet.timeLeft)}`;
+    } else if (jet.cooldown > 0) {
+      label = `${Math.ceil(jet.cooldown)}`;
+    }
+    if (this.jetButton.label.text !== label) {
+      this.jetButton.label.setText(label);
+      this.jetButton.setAlpha(jet.cooldown > 0 ? 0.5 : jet.active ? 1 : 0.85);
+    }
+  }
+
+  /** Fly with Slime Jet for a frame (before the slime moves). */
+  updateJet(dt) {
+    const jet = this.jet;
+    const keys = this.megaKeys;
+    const down = key => keys !== null && key && key.isDown;
+    jet.input.left = this.jetHeld.left || down(keys && keys.left);
+    jet.input.right = this.jetHeld.right || down(keys && keys.right);
+    jet.input.up = this.jetHeld.up || down(keys && keys.up) || down(keys && keys.space);
+    if (jet.update(dt, this.level, this.slime)) {
+      this.endJet();
+      return;
+    }
+    this.jetSprayTimer -= dt;
+    if (jet.input.up && this.jetSprayTimer <= 0) {
+      sfx.jetSpray();
+      this.jetSprayTimer = 0.15;
+    }
   }
 
   /** Mega Slime wore off: back to a slime, but a double size one. */
@@ -586,6 +740,11 @@ export default class GameScene extends Phaser.Scene {
       unlockAudio();
       // (While you're Mega Slime, you walk and jump with the buttons instead.)
       if (this.status !== 'playing' || over.length > 0 || this.mega.active) {
+        return;
+      }
+      if (this.jet.active) {
+        // Flying with Slime Jet: tap to fire a GIANT slime shot (as many as you like).
+        this.shots.fireGiant(this.slime.center, this.worldPoint(pointer));
         return;
       }
       this.activePointer = pointer;
@@ -736,9 +895,14 @@ export default class GameScene extends Phaser.Scene {
       }
       this.updateWind(dt);
       this.space.pullSlime(this.slime);
+      this.kitchen.pullSlime(this.slime);
       this.mega.tick(dt);
       if (this.mega.active) {
         this.updateMega(dt);
+      }
+      this.jet.tick(dt);
+      if (this.jet.active) {
+        this.updateJet(dt);
       }
       this.slime.update(dt, this.level);
       this.warehouse.update(dt, this.slime);
@@ -762,9 +926,11 @@ export default class GameScene extends Phaser.Scene {
       const robotsHit = this.robots.update(dt, this.slime, this.time_);
       const toysHit = this.toys.update(dt, this.slime, this.time_);
       const forestHit = this.forest.update(dt, this.slime, this.time_);
+      const kitchenHit = this.kitchen.update(dt, this.slime, this.time_);
       this.superStretch.update(dt, this.level, this.slime);
       this.updateSuperButton();
       this.updateMegaButton();
+      this.updateJetButton();
       if (this.kingClaw && this.kingClaw.catchBlobs(this.shots.blobs)) {
         sfx.chomp();
       }
@@ -778,6 +944,7 @@ export default class GameScene extends Phaser.Scene {
       this.playRobotsSounds();
       this.playToysSounds(toysHit);
       this.playForestSounds(forestHit);
+      this.playKitchenSounds(kitchenHit);
       this.updateBigMachine(dt);
       this.playIslandSounds();
       this.playJungleSounds();
@@ -789,6 +956,7 @@ export default class GameScene extends Phaser.Scene {
       this.updateCrystal(dt);
       this.updateKingClaw(dt);
       this.updateBoxer(dt);
+      this.updateBombird(dt);
       this.checkPickups();
       this.checkExit(dt);
       const hazard = findHazard(this.level, this.slime, this.lasers, this.time_, this.chaser);
@@ -809,7 +977,13 @@ export default class GameScene extends Phaser.Scene {
           robotsHit ||
           toysHit ||
           forestHit ||
+          kitchenHit ||
           this.bossHurtSlime;
+      if (hurt && this.jet.active && this.status === 'playing') {
+        // Getting hurt stops Slime Jet.
+        this.jet.end(this.level, this.slime);
+        this.endJet(false);
+      }
       this.updateSplit(dt, !hurt);
       if (this.mega.active) {
         if (hurt && this.status === 'playing') {
@@ -1084,26 +1258,32 @@ export default class GameScene extends Phaser.Scene {
 
   updateShots(dt) {
     this.shots.update(dt, this.level, this.slime, blob => {
+      // (Giant Slime Jet shots are bigger, so they hit things farther away.)
+      const r = blob.r || BLOB_RADIUS;
       // A flying blob knocks down any stalactite it hits.
       for (const s of this.cave.stalactites) {
-        if (s.state === 'hanging' && Math.hypot(blob.x - s.x, blob.y - s.y) < 22 + BLOB_RADIUS) {
+        if (s.state === 'hanging' && Math.hypot(blob.x - s.x, blob.y - s.y) < 22 + r) {
           this.cave.knockDown(s);
         }
       }
       // ...and flips crabs onto their backs.
       for (const crab of this.island.crabs) {
-        if (Math.hypot(blob.x - crab.x, blob.y - crab.y) < CRAB_RADIUS + BLOB_RADIUS + 4) {
+        if (Math.hypot(blob.x - crab.x, blob.y - crab.y) < CRAB_RADIUS + r + 4) {
           this.island.flipCrab(crab);
         }
       }
       // ...and scares monkeys.
       for (const m of this.jungle.monkeys) {
-        if (Math.hypot(blob.x - m.x, blob.y - m.y) < MONKEY_RADIUS + BLOB_RADIUS + 4) {
+        if (Math.hypot(blob.x - m.x, blob.y - m.y) < MONKEY_RADIUS + r + 4) {
           this.jungle.scareMonkey(m);
         }
       }
       // ...and deletes computer viruses.
       this.computer.shootAt(blob);
+      // ...and a giant one pops the Fried Bombird's eggs in mid-air.
+      if (blob.giant && this.bombird) {
+        this.bombird.shootEggs(blob);
+      }
     });
     // Missing blobs, quicksand, being split and carrying a moon rock all cut
     // how far you can stretch; a lollipop (or being double size) makes it longer.
@@ -1116,7 +1296,9 @@ export default class GameScene extends Phaser.Scene {
     for (const e of this.shots.takeEvents()) {
       if (e === 'shoot') {
         sfx.throwBomb();
-      } else if (e === 'splat') {
+      } else if (e === 'giantShoot') {
+        sfx.giantShot();
+      } else if (e === 'splat' || e === 'giantSplat') {
         sfx.splorch();
       } else if (e === 'absorb' || e === 'return') {
         sfx.grab();
@@ -2020,6 +2202,144 @@ export default class GameScene extends Phaser.Scene {
     }
   }
 
+  /** Sounds and hints for the kitchen. `hurt` is what (if anything) in it hurt you. */
+  playKitchenSounds(hurt) {
+    const cam = this.cameras.main;
+    const near = e => Math.abs(e.x - cam.midPoint.x) < GAME_WIDTH * 0.7;
+    const hints = {
+      burner: 'Ouch, HOT! Wait for the burner to stop glowing before you cross.',
+      blender: "Whoa! Don't get too close to a whirling blender. Cross while it rests!",
+      pin: 'SQUISH! Rolling pins flatten you. Wait for one to stop, or hide up high.',
+      water: 'Splash! Cross the sink when the faucet is off and the water has drained.',
+    };
+    if (hints[hurt]) {
+      this.hintOnce(hurt, hints[hurt], 2400);
+    }
+    for (const e of this.kitchen.takeEvents()) {
+      if (e.type === 'burnerWarn' && near(e)) {
+        sfx.burnerClick();
+        this.hintOnce('burnerWarn', 'The burner is glowing: it gets HOT in a second!', 2000);
+      } else if (e.type === 'burnerOn' && near(e)) {
+        sfx.burnerWhoosh();
+      } else if (e.type === 'blenderWarn' && near(e)) {
+        sfx.rattle2();
+        this.hintOnce('blenderWarn', "Rattle rattle... the blender's about to whirl!", 2000);
+      } else if (e.type === 'whirl' && near(e)) {
+        sfx.whirl();
+      } else if (e.type === 'pinGo' && near(e)) {
+        sfx.pinRoll();
+      } else if (e.type === 'pinStop' && near(e)) {
+        sfx.pinBonk();
+      } else if (e.type === 'drip' && near(e)) {
+        sfx.drip2();
+        this.hintOnce('drip', 'Drip, drip... the faucet is about to pour!', 2000);
+      } else if (e.type === 'pour' && near(e)) {
+        sfx.pour();
+      } else if (e.type === 'pop') {
+        // The finger that was dragging doesn't count any more.
+        this.activePointer = null;
+        sfx.toasterPop();
+        this.cameras.main.shake(120, 0.005);
+        this.hintOnce('toaster', 'POP! goes the toaster... and here comes the toast!', 1800);
+      } else if (e.type === 'toast') {
+        sfx.toastLand();
+        this.hintOnce('toast', 'The toast landed. You can stick to it!', 1800);
+      } else if (e.type === 'fridgeWarn' && near(e)) {
+        sfx.fridgeHum();
+      } else if (e.type === 'fridgeShut' && near(e)) {
+        sfx.fridgeShut();
+        this.hintOnce('fridge', 'The fridge door swung shut! Wait for it to open again.', 2000);
+      } else if (e.type === 'fridgeOpen' && near(e)) {
+        sfx.fridgeOpen();
+      }
+    }
+  }
+
+  updateBombird(dt) {
+    const boss = this.bombird;
+    if (!boss) {
+      return;
+    }
+    if (boss.update(dt, this.slime)) {
+      this.bossHurtSlime = true;
+    }
+    for (const e of boss.takeEvents()) {
+      if (e === 'wake') {
+        sfx.bombirdSquawk();
+        this.cameras.main.shake(300, 0.01);
+        this.showBanner(
+          "It's THE FRIED BOMBIRD! Climb the shelves and jump into its frying pan!",
+          2800
+        );
+      } else if (e === 'squawk') {
+        sfx.bombirdSquawk();
+        this.hintOnce('egg', 'SQUAWK! An egg is coming: watch for its shadow!', 2000);
+      } else if (e === 'drop') {
+        sfx.eggFall();
+      } else if (e === 'boom') {
+        sfx.explode();
+        this.cameras.main.shake(150, 0.006);
+      } else if (e === 'pop') {
+        sfx.pop();
+      } else if (e === 'splat') {
+        sfx.splorch();
+        sfx.sizzle();
+        this.hintOnce('fried', "A fried egg! Don't touch it. It's gone in 15 seconds.", 2200);
+      } else if (e === 'sizzle') {
+        sfx.sizzle();
+        this.hintOnce('hotpan', 'HOT! Wait for the pan to cool down (no more glow).', 2200);
+      } else if (e === 'panWarm') {
+        sfx.burnerClick();
+        this.hintOnce('panwarm', 'The frying pan is glowing: it gets HOT in a moment!', 2200);
+      } else if (e === 'panHot') {
+        sfx.burnerWhoosh();
+      } else if (e === 'panCool') {
+        sfx.power();
+      } else if (e === 'hit') {
+        // The finger that was dragging doesn't count any more.
+        this.activePointer = null;
+        sfx.bombirdSquawk();
+        sfx.wheee();
+      } else if (e === 'crush') {
+        sfx.panBong();
+        sfx.robotHurt();
+        this.cameras.main.shake(400, 0.012);
+        if (boss.hp === 2) {
+          this.showBanner('BONK! Uh oh, now it has a helmet... and its pan gets HOT!', 2600);
+        } else if (boss.hp === 1) {
+          this.showBanner('BONK! Now it has armor too... and drops FRIED EGGS!', 2600);
+        }
+      } else if (e === 'rise') {
+        sfx.whoosh();
+      } else if (e === 'defeated') {
+        sfx.explode();
+        this.cameras.main.shake(500, 0.015);
+        this.dropBombirdPrize();
+        this.showBanner('You beat the Fried Bombird! Grab the golden egg it laid!', 2800);
+      }
+    }
+  }
+
+  /** The Fried Bombird lays the last golden egg of its level: it can be picked up now. */
+  dropBombirdPrize() {
+    const core = this.crateCore;
+    const prize = this.bombird.prize;
+    if (!core || core.taken || !prize) {
+      return;
+    }
+    core.x = prize.x;
+    core.y = prize.y;
+    core.sprite.setPosition(prize.x, prize.y).setVisible(true);
+    delete core.inBox;
+    this.tweens.add({
+      targets: core.sprite,
+      y: prize.y - 6,
+      yoyo: true,
+      repeat: -1,
+      duration: 800,
+    });
+  }
+
   playCandySounds() {
     for (const e of this.candy.takeEvents()) {
       if (e.type === 'caramel') {
@@ -2271,6 +2591,10 @@ export default class GameScene extends Phaser.Scene {
       this.showMegaControls(false);
       this.megaGfx.clear();
     }
+    if (this.jet.active) {
+      this.jet.end(this.level, null);
+      this.showJetControls(false);
+    }
     this.endSplit();
     this.status = 'dying';
     this.deaths += 1;
@@ -2301,13 +2625,20 @@ export default class GameScene extends Phaser.Scene {
     });
     this.time.delayedCall(1100, () => {
       drops.destroy();
-      const boss = this.boss || this.crystal || this.bigMachine || this.kingClaw || this.boxer;
+      const boss =
+        this.boss || this.crystal || this.bigMachine || this.kingClaw || this.boxer || this.bombird;
       if (boss) {
         // Each hit on a boss is a checkpoint: it keeps its damage.
         boss.resetAfterSlimeDeath();
         if (boss.hp < 3 && boss.hp > 0) {
           const hp = boss.hp;
-          const who = this.kingClaw ? 'King Claw' : this.boxer ? 'Boxer Bot' : 'The robot';
+          const who = this.kingClaw
+            ? 'King Claw'
+            : this.boxer
+              ? 'Boxer Bot'
+              : this.bombird
+                ? 'The Fried Bombird'
+                : 'The robot';
           this.showBanner(`${who} still has ${hp} hit${hp > 1 ? 's' : ''} left!`, 2000);
         }
       }
@@ -2328,6 +2659,7 @@ export default class GameScene extends Phaser.Scene {
     this.robots.resetAfterDeath();
     this.toys.resetAfterDeath();
     this.forest.resetAfterDeath();
+    this.kitchen.resetAfterDeath();
     this.superStretch.cancel();
     this.superArmed = false;
     if (this.superButton) {
@@ -2362,6 +2694,10 @@ export default class GameScene extends Phaser.Scene {
     this.status = 'won';
     this.activePointer = null;
     this.showMegaControls(false);
+    this.showJetControls(false);
+    if (this.jet.active) {
+      this.jet.end(this.level, this.slime);
+    }
     sfx.win();
     const tokens = this.tokenCount();
     const score = scoreLevel({ tokens, seconds: this.clock, deaths: this.deaths });
@@ -2381,6 +2717,9 @@ export default class GameScene extends Phaser.Scene {
     }
     if (this.boxer) {
       progress.megaSlime = true;
+    }
+    if (this.bombird) {
+      progress.slimeJet = true;
     }
     saveProgress(progress);
     this.showWinPanel({ tokens, score, isBest, best: progress.best[this.def.id].score });
@@ -2406,9 +2745,11 @@ export default class GameScene extends Phaser.Scene {
           ? 'You beat King Claw!'
           : this.boxer
             ? 'You beat Boxer Bot!'
-            : this.boss
-              ? 'You beat the robot!'
-              : 'Level Complete!';
+            : this.bombird
+              ? 'You beat the Fried Bombird!'
+              : this.boss
+                ? 'You beat the robot!'
+                : 'Level Complete!';
     const lines = [];
     if (this.tokenTotal()) {
       lines.push(`Tokens: ${tokens} / ${this.tokenTotal()}`);
@@ -2416,7 +2757,20 @@ export default class GameScene extends Phaser.Scene {
     lines.push(`Score: ${score}`);
     lines.push(isBest ? 'New best score!' : `Best: ${best}`);
     const fixed = obj => obj.setScrollFactor(0).setDepth(301);
-    fixed(this.add.text(cx, cy - 170, title, textStyle(52, '#7dff7a')).setOrigin(0.5));
+    fixed(
+      this.add
+        .text(cx, cy - 170, title, textStyle(title.length > 24 ? 42 : 52, '#7dff7a'))
+        .setOrigin(0.5)
+    );
+    const reward = this.boss || this.crystal || this.bigMachine || this.kingClaw || this.boxer;
+    if (isLast && (reward || this.bombird)) {
+      // The very last level (with a reward to show, too).
+      fixed(
+        this.add
+          .text(cx, cy - 122, 'You finished Slimy Stretch! 🎉', textStyle(24, '#ffe066'))
+          .setOrigin(0.5)
+      );
+    }
     fixed(
       this.add
         .text(cx, cy - 40, lines.join('\n'), textStyle(34, '#ffffff', { align: 'center' }))
@@ -2463,6 +2817,20 @@ export default class GameScene extends Phaser.Scene {
       fixed(
         this.add
           .text(cx, cy + 104, 'Tap 💪 to be a giant for 12 seconds.', textStyle(22, '#ffffff'))
+          .setOrigin(0.5)
+      );
+    } else if (this.bombird) {
+      fixed(
+        this.add.text(cx, cy + 70, 'You got SLIME JET! 🚀', textStyle(30, '#9affc0')).setOrigin(0.5)
+      );
+      fixed(
+        this.add
+          .text(
+            cx,
+            cy + 104,
+            'Tap 🚀 to fly for 10 seconds, with GIANT slime shots.',
+            textStyle(22, '#ffffff')
+          )
           .setOrigin(0.5)
       );
     } else if (isLast) {
@@ -2535,6 +2903,7 @@ export default class GameScene extends Phaser.Scene {
     drawRobotsTiles(this.dynGfx, this.robots, this.clock);
     drawToysTiles(this.dynGfx, this.toys, this.clock);
     drawForestTiles(this.dynGfx, this.forest, this.clock);
+    drawKitchenTiles(this.dynGfx, this.kitchen, this.clock);
     if (this.kingClaw) {
       drawIcedWalls(this.dynGfx, this.kingClaw);
     }
@@ -2552,6 +2921,8 @@ export default class GameScene extends Phaser.Scene {
     drawRobotsBehind(fx, this.robots, this.clock);
     drawToysBehind(fx, this.toys, this.clock);
     drawForestBehind(fx, this.forest, this.clock);
+    drawKitchenBehind(fx, this.kitchen, this.clock);
+    drawSlimeJet(fx, this.jet, this.clock);
     this.drawLasers(fx);
     this.drawGates(fx);
     this.drawTongue(fx);
@@ -2576,6 +2947,10 @@ export default class GameScene extends Phaser.Scene {
     drawRobotsOver(over, this.robots, this.clock);
     drawToysOver(over, this.toys, this.clock);
     drawForestOver(over, this.forest, this.clock, this.slime);
+    drawKitchenOver(over, this.kitchen, this.clock);
+    if (this.bombird) {
+      drawBombird(over, this.bombird, this.clock, this.bossBar);
+    }
     if (this.kingClaw) {
       drawKingClaw(over, this.kingClaw, this.clock, this.bossBar);
     }
@@ -3221,6 +3596,10 @@ export default class GameScene extends Phaser.Scene {
 
   drawBlobs(g) {
     for (const b of this.shots.blobs) {
+      if (b.giant) {
+        drawGiantShot(g, b);
+        continue;
+      }
       g.fillStyle(0x55e05a, 0.75);
       g.fillCircle(b.x, b.y, BLOB_RADIUS);
       g.lineStyle(2, 0x1f8f35, 0.9);

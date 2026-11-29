@@ -177,6 +177,21 @@ export default class BootScene extends Phaser.Scene {
       g.fillRect(26, 30, 4, 4);
     });
 
+    // Golden eggs are what you collect in the kitchen.
+    make('goldenegg', 40, 48, g => {
+      g.fillStyle(0xffe066, 0.3);
+      g.fillCircle(20, 26, 20);
+      g.fillStyle(0xc08a10, 1);
+      g.fillEllipse(20, 27, 30, 38);
+      g.fillStyle(0xffd23a, 1);
+      g.fillEllipse(20, 26, 26, 34);
+      g.fillStyle(0xfff2a0, 0.9);
+      g.fillEllipse(14, 18, 7, 12);
+      g.fillStyle(0xffffff, 1);
+      g.fillCircle(27, 14, 2);
+      g.fillCircle(30, 32, 1.5);
+    });
+
     // Honey jars are what you collect in the forest.
     make('honey', 44, 48, g => {
       g.fillStyle(0xffc030, 0.3);

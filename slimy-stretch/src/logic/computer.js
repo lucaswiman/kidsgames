@@ -534,7 +534,7 @@ export class ComputerStuff {
   /** A slime shot that hits a virus deletes it, for good. */
   shootAt(blob) {
     for (const v of this.viruses) {
-      if (v.state !== 'deleted' && dist(blob, v) < VIRUS_RADIUS + BLOB_RADIUS + 4) {
+      if (v.state !== 'deleted' && dist(blob, v) < VIRUS_RADIUS + (blob.r || BLOB_RADIUS) + 4) {
         v.state = 'deleted';
         v.timer = VIRUS_POOF;
         this.events.push({ type: 'virusDelete', x: v.x, y: v.y });

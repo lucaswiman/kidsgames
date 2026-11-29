@@ -511,7 +511,7 @@ export class SkyStuff {
         const i = blobs.findIndex(
           b =>
             b.state !== 'inMachine' &&
-            cloud.tiles.some(t => circleTouchesTile(b, BLOB_RADIUS + 4, t.col, t.row))
+            cloud.tiles.some(t => circleTouchesTile(b, (b.r || BLOB_RADIUS) + 4, t.col, t.row))
         );
         if (i >= 0) {
           this.wakeCloud(cloud);

@@ -78,3 +78,14 @@ describe('mega slime', () => {
     expect(hasMegaSlime({ ...emptyProgress(), megaSlime: true })).toBe(true);
   });
 });
+
+describe('slime jet', () => {
+  it('is unlocked by beating the Fried Bombird', async () => {
+    const { hasSlimeJet } = await import('./progress.js');
+    const p = emptyProgress();
+    expect(hasSlimeJet(p)).toBe(false);
+    p.best['18-4'] = { score: 1000, tokens: 0 };
+    expect(hasSlimeJet(p)).toBe(true);
+    expect(hasSlimeJet({ ...emptyProgress(), slimeJet: true })).toBe(true);
+  });
+});

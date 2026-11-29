@@ -600,6 +600,75 @@ export const sfx = {
   logRoll: () => noise({ dur: 0.6, vol: 0.12, filter: 300, to: 150 }),
   // ...and bumping to a stop.
   logThunk: () => tone({ freq: 120, to: 70, dur: 0.18, vol: 0.2, type: 'triangle' }),
+  // Tick-tick-tick: a stove burner about to light...
+  burnerClick: () => {
+    for (let i = 0; i < 3; i++) {
+      tone({ freq: 2400, to: 1800, dur: 0.02, vol: 0.08, type: 'square', delay: i * 0.12 });
+    }
+  },
+  // ...and WHOOMPH, it's on.
+  burnerWhoosh: () => noise({ dur: 0.5, vol: 0.18, filter: 900, to: 300 }),
+  // A blender rattling on the counter, about to go...
+  rattle2: () => {
+    for (let i = 0; i < 6; i++) {
+      noise({ dur: 0.03, vol: 0.1, filter: 1800, to: 1200, delay: i * 0.08 });
+    }
+  },
+  // ...WHIRRRRR!
+  whirl: () => {
+    tone({ freq: 160, to: 420, dur: 0.5, vol: 0.08, type: 'sawtooth' });
+    tone({ freq: 420, to: 400, dur: 2.4, vol: 0.05, type: 'sawtooth', delay: 0.5 });
+  },
+  // A rolling pin rumbling along the counter...
+  pinRoll: () => noise({ dur: 0.5, vol: 0.1, filter: 500, to: 200 }),
+  // ...and bonking to a stop.
+  pinBonk: () => tone({ freq: 260, to: 140, dur: 0.12, vol: 0.2, type: 'triangle' }),
+  // Drip... drip... (the faucet is about to turn on)
+  drip2: () => tone({ freq: 1200, to: 500, dur: 0.08, vol: 0.12, type: 'sine' }),
+  // The faucet pouring.
+  pour: () => noise({ dur: 1.5, vol: 0.12, filter: 2500, to: 1500 }),
+  // DING! POP! goes the toaster.
+  toasterPop: () => {
+    tone({ freq: 1760, dur: 0.4, vol: 0.12, type: 'sine' });
+    tone({ freq: 200, to: 600, dur: 0.12, vol: 0.2, type: 'square', delay: 0.02 });
+  },
+  // The toast landing.
+  toastLand: () => tone({ freq: 180, to: 120, dur: 0.1, vol: 0.18, type: 'triangle' }),
+  // The fridge humming and rattling before its door swings shut...
+  fridgeHum: () => tone({ freq: 60, to: 62, dur: 0.7, vol: 0.12, type: 'sawtooth' }),
+  // ...THUMP...
+  fridgeShut: () => {
+    tone({ freq: 90, to: 50, dur: 0.2, vol: 0.3, type: 'triangle' });
+    noise({ dur: 0.1, vol: 0.15, filter: 600, to: 200 });
+  },
+  // ...and the door swinging open again (a little suction pop).
+  fridgeOpen: () => tone({ freq: 300, to: 900, dur: 0.1, vol: 0.12, type: 'sine' }),
+  // SQUAWK! The Fried Bombird.
+  bombirdSquawk: () => {
+    tone({ freq: 900, to: 500, dur: 0.18, vol: 0.14, type: 'sawtooth' });
+    tone({ freq: 1000, to: 600, dur: 0.16, vol: 0.12, type: 'sawtooth', delay: 0.2 });
+  },
+  // An egg whistling down.
+  eggFall: () => tone({ freq: 1600, to: 500, dur: 0.7, vol: 0.06, type: 'sine' }),
+  // Sizzle! (a hot frying pan, or a fried egg landing)
+  sizzle: () => noise({ dur: 0.6, vol: 0.14, filter: 6000, to: 4000 }),
+  // The frying pan coming down on the bird's head: BONNNG!
+  panBong: () => {
+    tone({ freq: 220, dur: 0.9, vol: 0.25, type: 'triangle' });
+    tone({ freq: 330, dur: 0.7, vol: 0.12, type: 'sine' });
+  },
+  // Slime Jet: blast off!
+  jetOn: () => {
+    noise({ dur: 0.4, vol: 0.2, filter: 1200, to: 3000 });
+    tone({ freq: 200, to: 700, dur: 0.4, vol: 0.12, type: 'square' });
+  },
+  // Spraying slime (while you hold ⬆).
+  jetSpray: () => noise({ dur: 0.12, vol: 0.06, filter: 1400, to: 900 }),
+  // A GIANT slime shot.
+  giantShot: () => {
+    tone({ freq: 140, to: 60, dur: 0.25, vol: 0.25, type: 'square' });
+    noise({ dur: 0.2, vol: 0.12, filter: 800, to: 300 });
+  },
 };
 
 // Each world has its own little looping tune. Notes are semitones above the
@@ -739,6 +808,13 @@ const SONGS = {
     // A bleepy chiptune, like a video game running inside the computer.
     lead: [12, 19, 24, 19, 15, 19, 22, null, 12, 19, 24, 27, 26, 24, 22, 19],
     bass: [-12, -12, 0, -12, -16, -16, -4, -16, -14, -14, -2, -14, -9, -9, -7, -5],
+  },
+  kitchen: {
+    bpm: 120,
+    root: 65,
+    // A bouncy cooking-show tune, with a little pots-and-pans bass.
+    lead: [0, 4, 7, 9, 7, 4, 12, null, 11, 7, 9, 5, 4, 2, 0, null],
+    bass: [-12, -5, -12, -5, -7, -3, -7, -3, -10, -5, -10, -5, -12, null, -5, null],
   },
   forest: {
     bpm: 104,
