@@ -501,6 +501,174 @@ export const sfx = {
   },
   // Shrinking back down.
   shrink: () => tone({ freq: 800, to: 200, dur: 0.5, vol: 0.14, type: 'triangle' }),
+  // Click-click-click: a wind-up toy's key winding it back up.
+  windup: () => {
+    for (let i = 0; i < 5; i++) {
+      noise({ dur: 0.03, vol: 0.12, filter: 4000, to: 2500, delay: i * 0.12 });
+    }
+  },
+  // A wind-up toy running down: its whirr slowing to a stop.
+  windDown: () => tone({ freq: 420, to: 90, dur: 0.6, vol: 0.06, type: 'sawtooth' }),
+  // POP goes the jack-in-the-box! (With a little "pop goes the weasel" tune.)
+  jackPop: () => {
+    tone({ freq: 180, to: 1100, dur: 0.18, vol: 0.25, type: 'triangle' });
+    noise({ dur: 0.08, vol: 0.2, filter: 3000, to: 800 });
+    [784, 659, 784, 1047].forEach((f, i) =>
+      tone({ freq: f, dur: 0.1, vol: 0.08, type: 'sine', delay: 0.2 + i * 0.1 })
+    );
+  },
+  // Whirr-WHACK! A spinning top flings you off.
+  topBump: () => {
+    tone({ freq: 900, to: 1400, dur: 0.15, vol: 0.1, type: 'sawtooth' });
+    noise({ dur: 0.1, vol: 0.2, filter: 2500, to: 600, delay: 0.05 });
+  },
+  // BONK! A bouncy ball.
+  ballBump: () => {
+    tone({ freq: 220, to: 520, dur: 0.18, vol: 0.25, type: 'sine' });
+    tone({ freq: 520, to: 300, dur: 0.15, vol: 0.12, type: 'triangle', delay: 0.15 });
+  },
+  // A bouncy ball bouncing off the floor.
+  ballBounce: () => tone({ freq: 160, to: 320, dur: 0.12, vol: 0.08, type: 'sine' }),
+  // A tower of blocks wobbling...
+  wobble: () => {
+    [300, 260, 320, 240].forEach((f, i) =>
+      tone({ freq: f, dur: 0.08, vol: 0.1, type: 'square', delay: i * 0.08 })
+    );
+  },
+  // ...and CRASH! (Clatter-clatter-clonk.)
+  blockCrash: () => {
+    for (let i = 0; i < 5; i++) {
+      tone({ freq: 500 - i * 60, to: 200, dur: 0.08, vol: 0.18, type: 'square', delay: i * 0.05 });
+    }
+    noise({ dur: 0.3, vol: 0.2, filter: 1500, to: 300 });
+  },
+  // Toot toot! The toy train's whistle.
+  trainWhistle: () => {
+    tone({ freq: 880, dur: 0.22, vol: 0.12, type: 'triangle' });
+    tone({ freq: 1108, dur: 0.22, vol: 0.08, type: 'triangle' });
+    tone({ freq: 880, dur: 0.3, vol: 0.12, type: 'triangle', delay: 0.28 });
+    tone({ freq: 1108, dur: 0.3, vol: 0.08, type: 'triangle', delay: 0.28 });
+  },
+  // A big soft THUMP: the giant teddy bear taking a step.
+  bearStep: () => {
+    tone({ freq: 70, to: 40, dur: 0.25, vol: 0.3, type: 'sine' });
+    noise({ dur: 0.15, vol: 0.08, filter: 400, to: 100 });
+  },
+  // Rat-a-tat-tat! A woodpecker drumming on a tree.
+  peck: () => {
+    for (let i = 0; i < 8; i++) {
+      noise({ dur: 0.025, vol: 0.18, filter: 2600, to: 1400, delay: i * 0.055 });
+      tone({ freq: 520, to: 380, dur: 0.03, vol: 0.06, type: 'square', delay: i * 0.055 });
+    }
+  },
+  // A fresh woodpecker hole: pop!
+  holePop: () => tone({ freq: 300, to: 760, dur: 0.12, vol: 0.14, type: 'triangle' }),
+  // Bzzzz... the bees are getting angry.
+  buzz: () => {
+    tone({ freq: 210, to: 240, dur: 0.8, vol: 0.06, type: 'sawtooth' });
+    tone({ freq: 214, to: 250, dur: 0.8, vol: 0.05, type: 'sawtooth' });
+  },
+  // BZZZZZ! Here they come.
+  swarm: () => tone({ freq: 240, to: 300, dur: 0.5, vol: 0.1, type: 'sawtooth' }),
+  // The bees fly home (a buzz going away).
+  beesHome: () => tone({ freq: 260, to: 170, dur: 0.6, vol: 0.05, type: 'sawtooth' }),
+  // A squirrel chittering as it holds up an acorn.
+  chitter: () => {
+    for (let i = 0; i < 4; i++) {
+      tone({
+        freq: 1500 + i * 120,
+        to: 1100,
+        dur: 0.05,
+        vol: 0.07,
+        type: 'square',
+        delay: i * 0.07,
+      });
+    }
+  },
+  // An acorn whistling down...
+  acornDrop: () => tone({ freq: 1400, to: 600, dur: 0.4, vol: 0.05, type: 'sine' }),
+  // ...and landing with a little tok.
+  acornThud: () => tone({ freq: 420, to: 260, dur: 0.06, vol: 0.12, type: 'triangle' }),
+  // Leaves rustling as you sink into a leaf pile.
+  leaves: () => noise({ dur: 0.35, vol: 0.12, filter: 5000, to: 2500 }),
+  // SPLOOSH! There was water under that leaf pile.
+  splash: () => {
+    noise({ dur: 0.4, vol: 0.25, filter: 1800, to: 300 });
+    tone({ freq: 600, to: 200, dur: 0.25, vol: 0.12, type: 'sine' });
+  },
+  // A rolling log starting to roll (a low rumble)...
+  logRoll: () => noise({ dur: 0.6, vol: 0.12, filter: 300, to: 150 }),
+  // ...and bumping to a stop.
+  logThunk: () => tone({ freq: 120, to: 70, dur: 0.18, vol: 0.2, type: 'triangle' }),
+  // Tick-tick-tick: a stove burner about to light...
+  burnerClick: () => {
+    for (let i = 0; i < 3; i++) {
+      tone({ freq: 2400, to: 1800, dur: 0.02, vol: 0.08, type: 'square', delay: i * 0.12 });
+    }
+  },
+  // ...and WHOOMPH, it's on.
+  burnerWhoosh: () => noise({ dur: 0.5, vol: 0.18, filter: 900, to: 300 }),
+  // A blender rattling on the counter, about to go...
+  rattle2: () => {
+    for (let i = 0; i < 6; i++) {
+      noise({ dur: 0.03, vol: 0.1, filter: 1800, to: 1200, delay: i * 0.08 });
+    }
+  },
+  // ...WHIRRRRR!
+  whirl: () => {
+    tone({ freq: 160, to: 420, dur: 0.5, vol: 0.08, type: 'sawtooth' });
+    tone({ freq: 420, to: 400, dur: 2.4, vol: 0.05, type: 'sawtooth', delay: 0.5 });
+  },
+  // A rolling pin rumbling along the counter...
+  pinRoll: () => noise({ dur: 0.5, vol: 0.1, filter: 500, to: 200 }),
+  // ...and bonking to a stop.
+  pinBonk: () => tone({ freq: 260, to: 140, dur: 0.12, vol: 0.2, type: 'triangle' }),
+  // Drip... drip... (the faucet is about to turn on)
+  drip2: () => tone({ freq: 1200, to: 500, dur: 0.08, vol: 0.12, type: 'sine' }),
+  // The faucet pouring.
+  pour: () => noise({ dur: 1.5, vol: 0.12, filter: 2500, to: 1500 }),
+  // DING! POP! goes the toaster.
+  toasterPop: () => {
+    tone({ freq: 1760, dur: 0.4, vol: 0.12, type: 'sine' });
+    tone({ freq: 200, to: 600, dur: 0.12, vol: 0.2, type: 'square', delay: 0.02 });
+  },
+  // The toast landing.
+  toastLand: () => tone({ freq: 180, to: 120, dur: 0.1, vol: 0.18, type: 'triangle' }),
+  // The fridge humming and rattling before its door swings shut...
+  fridgeHum: () => tone({ freq: 60, to: 62, dur: 0.7, vol: 0.12, type: 'sawtooth' }),
+  // ...THUMP...
+  fridgeShut: () => {
+    tone({ freq: 90, to: 50, dur: 0.2, vol: 0.3, type: 'triangle' });
+    noise({ dur: 0.1, vol: 0.15, filter: 600, to: 200 });
+  },
+  // ...and the door swinging open again (a little suction pop).
+  fridgeOpen: () => tone({ freq: 300, to: 900, dur: 0.1, vol: 0.12, type: 'sine' }),
+  // SQUAWK! The Fried Bombird.
+  bombirdSquawk: () => {
+    tone({ freq: 900, to: 500, dur: 0.18, vol: 0.14, type: 'sawtooth' });
+    tone({ freq: 1000, to: 600, dur: 0.16, vol: 0.12, type: 'sawtooth', delay: 0.2 });
+  },
+  // An egg whistling down.
+  eggFall: () => tone({ freq: 1600, to: 500, dur: 0.7, vol: 0.06, type: 'sine' }),
+  // Sizzle! (a hot frying pan, or a fried egg landing)
+  sizzle: () => noise({ dur: 0.6, vol: 0.14, filter: 6000, to: 4000 }),
+  // The frying pan coming down on the bird's head: BONNNG!
+  panBong: () => {
+    tone({ freq: 220, dur: 0.9, vol: 0.25, type: 'triangle' });
+    tone({ freq: 330, dur: 0.7, vol: 0.12, type: 'sine' });
+  },
+  // Slime Jet: blast off!
+  jetOn: () => {
+    noise({ dur: 0.4, vol: 0.2, filter: 1200, to: 3000 });
+    tone({ freq: 200, to: 700, dur: 0.4, vol: 0.12, type: 'square' });
+  },
+  // Spraying slime (while you hold ⬆).
+  jetSpray: () => noise({ dur: 0.12, vol: 0.06, filter: 1400, to: 900 }),
+  // A GIANT slime shot.
+  giantShot: () => {
+    tone({ freq: 140, to: 60, dur: 0.25, vol: 0.25, type: 'square' });
+    noise({ dur: 0.2, vol: 0.12, filter: 800, to: 300 });
+  },
 };
 
 // Each world has its own little looping tune. Notes are semitones above the
@@ -640,6 +808,27 @@ const SONGS = {
     // A bleepy chiptune, like a video game running inside the computer.
     lead: [12, 19, 24, 19, 15, 19, 22, null, 12, 19, 24, 27, 26, 24, 22, 19],
     bass: [-12, -12, 0, -12, -16, -16, -4, -16, -14, -14, -2, -14, -9, -9, -7, -5],
+  },
+  kitchen: {
+    bpm: 120,
+    root: 65,
+    // A bouncy cooking-show tune, with a little pots-and-pans bass.
+    lead: [0, 4, 7, 9, 7, 4, 12, null, 11, 7, 9, 5, 4, 2, 0, null],
+    bass: [-12, -5, -12, -5, -7, -3, -7, -3, -10, -5, -10, -5, -12, null, -5, null],
+  },
+  forest: {
+    bpm: 104,
+    root: 62,
+    // A happy walking-in-the-woods tune, like a whistled folk song.
+    lead: [0, 4, 7, 4, 9, 7, 4, null, 2, 5, 9, 12, 11, 7, 2, null],
+    bass: [-12, null, -5, null, -10, null, -3, null, -7, null, -5, null, -12, -10, -8, null],
+  },
+  toys: {
+    bpm: 116,
+    root: 67,
+    // A tinkly music box tune, like the one inside a jack-in-the-box.
+    lead: [0, 4, 7, 12, 7, 4, 5, null, 2, 5, 9, 14, 11, 7, 4, null],
+    bass: [-12, null, -5, null, -12, null, -7, null, -10, null, -3, null, -5, null, -12, null],
   },
   robots: {
     bpm: 128,

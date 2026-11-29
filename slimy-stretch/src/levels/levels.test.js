@@ -12,6 +12,19 @@ import { ASTEROID_WARN, padCenter, simulateBooster } from '../logic/space.js';
 import { CANE_LENGTH, CANE_THICK, caneShape, rainBottom, ropeDrop } from '../logic/candy.js';
 import { isSolidKind } from '../logic/level.js';
 import { armSwingSpot, armToss, simulateSpring, simulateToss } from '../logic/robots.js';
+import { simulateJack, toppleNow } from '../logic/toys.js';
+import { circleHitsDeadly } from '../logic/collision.js';
+import { woodpeckerPerches } from '../logic/forest.js';
+import {
+  kitchenBlenders,
+  kitchenBurners,
+  kitchenFaucets,
+  kitchenFridges,
+  kitchenToasters,
+  simulateToaster,
+  toastCells,
+} from '../logic/kitchen.js';
+import { BombirdBoss, PAN_DEPTH, PAN_HALF, PAN_RISE } from '../logic/bombirdBoss.js';
 import {
   balloonPath,
   BASKET_SIT,
@@ -49,6 +62,32 @@ describe('levels', () => {
         expect(bosses.length).toBe(0);
       }
     });
+  });
+
+  it('has just one lone wind-up toy in the kitchen, and nothing else from the forest or toy box', () => {
+    const kitchen = LEVELS.filter(l => l.world === 'kitchen');
+    const notHere = [
+      'woodpeckers',
+      'mushrooms',
+      'hollowLogs',
+      'rollingLogs',
+      'leafPiles',
+      'squirrels',
+      'hives',
+      'jacks',
+      'towers',
+      'balls',
+      'trains',
+    ];
+    for (const def of kitchen) {
+      for (const field of notHere) {
+        expect(def[field]).toBeUndefined();
+      }
+      expect(def.chaser?.kind).not.toBe('bear');
+      expect(def.map.join('')).not.toMatch(/[7`]/);
+    }
+    const windups = kitchen.map(def => parseLevel(def).windups.length);
+    expect(windups.reduce((a, b) => a + b, 0)).toBe(1);
   });
 
   for (const def of LEVELS) {
@@ -329,6 +368,286 @@ describe('levels', () => {
         }
       });
 
+      it('has its toy box things in sensible places', () => {
+        const empty = (col, row) => tileAt(level, col, row) === TileKind.EMPTY;
+        const solidUnder = (col, row) => isSolidKind(tileAt(level, col, row + 1));
+        // Each jack-in-the-box launches you somewhere you stick, safely.
+        expect((def.jacks || []).length).toBe(level.jacks.length);
+        for (const j of level.jacks) {
+          expect(simulateJack(level, j)).toBeTruthy();
+        }
+        for (const thing of [...level.windups, ...level.tops]) {
+          // Wind-up toys and spinning tops go along a floor.
+          expect(solidUnder(thing.col, thing.row)).toBe(true);
+        }
+        for (const ball of def.balls || []) {
+          // A bouncy ball starts in open space.
+          expect(empty(...ball.at)).toBe(true);
+        }
+        for (const t of def.trains || []) {
+          // A toy train chugs along a floor, through open space.
+          const [row, c0, c1] = [t.at[1], ...[t.at[0], t.to].sort((a, b) => a - b)];
+          for (let col = c0; col < c1 + (t.length || 3); col++) {
+            expect(empty(col, row)).toBe(true);
+            expect(solidUnder(col, row)).toBe(true);
+          }
+        }
+        // Towers of toy blocks stand on a floor, in cells that are empty in
+        // the map, and when they topple over (in any order, here the order
+        // they're listed in) every block lands somewhere, without burying
+        // anything (the slime's start, the door, tokens, checkpoints or toys).
+        const knocked = { ...level, tiles: level.tiles.map(r => r.slice()) };
+        const cellOf = p => `${Math.floor(p.x / TILE)},${Math.floor(p.y / TILE)}`;
+        const things = new Set(
+          [
+            level.start,
+            level.exit,
+            ...level.tokens,
+            ...level.cores,
+            ...level.checkpoints,
+            ...level.jacks,
+            ...level.windups,
+            ...level.tops,
+            ...level.springs,
+          ]
+            .filter(Boolean)
+            .map(cellOf)
+        );
+        for (const tower of level.towers) {
+          expect(solidUnder(tower.col, tower.row)).toBe(true);
+          for (const c of tower.cells) {
+            expect(def.map[c.row][c.col]).toBe('.');
+          }
+          const landings = toppleNow(knocked, tower);
+          expect(landings.every(Boolean)).toBe(true);
+          for (const c of [...tower.cells, ...landings]) {
+            expect(things.has(`${c.col},${c.row}`)).toBe(false);
+          }
+        }
+      });
+
+      it('has its forest things in sensible places', () => {
+        const empty = (col, row) => tileAt(level, col, row) === TileKind.EMPTY;
+        const solidUnder = (col, row) => isSolidKind(tileAt(level, col, row + 1));
+        for (const wp of def.woodpeckers || []) {
+          // Woodpeckers peck holes in smooth tree trunks, from a side that's open.
+          for (const [col, row] of wp.holes) {
+            expect(def.map[row][col]).toBe('I');
+          }
+          for (const p of woodpeckerPerches(level, wp)) {
+            expect(empty(p.col + p.side, p.row)).toBe(true);
+          }
+        }
+        for (const sq of def.squirrels || []) {
+          // Squirrels sit up on branches (one-way platforms), in open air.
+          const [col, row] = sq.at;
+          const [c0, c1] = [col, sq.to ?? col].sort((a, b) => a - b);
+          for (let c = c0; c <= c1; c++) {
+            expect(empty(c, row)).toBe(true);
+            expect(tileAt(level, c, row + 1)).toBe(TileKind.PLATFORM);
+          }
+        }
+        for (const h of def.hives || []) {
+          // A beehive hangs from a branch or a ledge.
+          const [col, row] = h.at;
+          expect(empty(col, row)).toBe(true);
+          const above = tileAt(level, col, row - 1);
+          expect(isSolidKind(above) || above === TileKind.PLATFORM).toBe(true);
+        }
+        for (const l of def.rollingLogs || []) {
+          // A rolling log rolls along a floor, through open space.
+          const [row, c0, c1] = [l.at[1], ...[l.at[0], l.to].sort((a, b) => a - b)];
+          for (let col = c0; col <= c1; col++) {
+            expect(empty(col, row)).toBe(true);
+            expect(solidUnder(col, row)).toBe(true);
+          }
+        }
+        for (const pile of level.leafPiles) {
+          // A leaf pile lies on the ground.
+          for (const c of pile.cells) {
+            expect(solidUnder(c.col, c.row)).toBe(true);
+          }
+        }
+        for (const m of level.mushrooms) {
+          // A giant mushroom's stalk stands on something.
+          const mid = m.col + Math.floor(m.width / 2);
+          let row = m.row + 1;
+          while (row < level.height && !isSolidKind(tileAt(level, mid, row))) {
+            row++;
+          }
+          expect(row).toBeLessThan(level.height);
+        }
+      });
+
+      it('has its kitchen things in sensible places', () => {
+        const empty = (col, row) => def.map[row]?.[col] === '.';
+        const solidUnder = (col, row) => isSolidKind(tileAt(level, col, row + 1));
+        for (const b of kitchenBurners(def)) {
+          // Burners sit on a stove top.
+          for (let k = 0; k < b.width; k++) {
+            expect(empty(b.col + k, b.row)).toBe(true);
+            expect(solidUnder(b.col + k, b.row)).toBe(true);
+          }
+        }
+        for (const b of kitchenBlenders(def)) {
+          // Blenders and mixers stand on a counter, with room for their jar.
+          expect(empty(b.col, b.row)).toBe(true);
+          expect(empty(b.col, b.row - 1)).toBe(true);
+          expect(solidUnder(b.col, b.row)).toBe(true);
+        }
+        for (const p of def.rollingPins || []) {
+          // A rolling pin rolls along a counter, through open space.
+          const [row, c0, c1] = [p.at[1], ...[p.at[0], p.to].sort((a, b) => a - b)];
+          for (let col = c0; col <= c1; col++) {
+            expect(empty(col, row)).toBe(true);
+            expect(solidUnder(col, row)).toBe(true);
+          }
+        }
+        for (const f of kitchenFaucets(level)) {
+          // A faucet hangs from something, and pours into a sink with walls
+          // on both sides (high enough for the water to fill it up).
+          expect(empty(f.col, f.row)).toBe(true);
+          expect(isSolidKind(tileAt(level, f.col, f.row - 1))).toBe(true);
+          expect(f.sink).toBeTruthy();
+          for (let k = 0; k <= Math.ceil(f.fill); k++) {
+            expect(isSolidKind(tileAt(level, f.sink.from - 1, f.sink.row - k))).toBe(true);
+            expect(isSolidKind(tileAt(level, f.sink.to + 1, f.sink.row - k))).toBe(true);
+          }
+        }
+        const cellOf = p => `${Math.floor(p.x / TILE)},${Math.floor(p.y / TILE)}`;
+        const things = new Set(
+          [level.start, level.exit, ...level.tokens, ...level.cores, ...level.checkpoints]
+            .filter(Boolean)
+            .map(cellOf)
+        );
+        for (const t of kitchenToasters(def)) {
+          // A toaster sits on a counter and pops you somewhere you stick, and
+          // its toast lands in empty space without burying anything.
+          expect(empty(t.col, t.row)).toBe(true);
+          expect(solidUnder(t.col, t.row)).toBe(true);
+          expect(simulateToaster(level, t)).toBeTruthy();
+          for (const c of toastCells(t)) {
+            expect(empty(c.col, c.row)).toBe(true);
+            expect(things.has(`${c.col},${c.row}`)).toBe(false);
+          }
+        }
+        for (const f of kitchenFridges(def)) {
+          // A fridge's doorway is open (until its door swings shut), and stands on the floor.
+          for (const c of f.cells) {
+            expect(empty(c.col, c.row) || def.map[c.row][c.col] === 'S').toBe(true);
+          }
+          expect(solidUnder(f.doorCol, f.r1)).toBe(true);
+        }
+      });
+
+      if (def.boss === 'bombird') {
+        it("lets you get into the Fried Bombird's frying pan", { timeout: 90000 }, () => {
+          const bird = new BombirdBoss(level);
+          // It starts in its arena, and drops you back safely on its floor after a hit.
+          expect(bird.inArena(level.robot)).toBe(true);
+          const drop = simulateDrop(level, bird.drop);
+          expect(drop).toBeTruthy();
+          expect(bird.inArena(drop)).toBe(true);
+          // Somewhere along its flight, its pan can be reached (from the arena
+          // and again from where it drops you), and you can still get to the
+          // golden egg it lays and out of the door.
+          const pans = [];
+          for (let x = bird.minX; x <= bird.maxX; x += TILE / 2) {
+            pans.push({ x, y: bird.flyY - PAN_RISE - PAN_DEPTH / 2 });
+          }
+          const reach = PAN_HALF / 2;
+          const result = solveLevel(level);
+          result.canTouch = (p, r) => result.touchersOf(p, r).length > 0;
+          expect(pans.some(p => result.canTouch(p, reach))).toBe(true);
+          const after = solveLevel({ ...level, solverStart: drop, solverState: result.state });
+          after.canTouch = (p, r) => after.touchersOf(p, r).length > 0;
+          expect(pans.some(p => after.canTouch(p, reach))).toBe(true);
+          expect(after.exit).toBe(true);
+          const prize = { x: bird.minX, y: bird.floorY - TILE / 2 };
+          expect(after.canTouch(prize, ITEM_RADIUS)).toBe(true);
+          expect(after.canTouch({ ...prize, x: bird.maxX }, ITEM_RADIUS)).toBe(true);
+        });
+      }
+
+      it('needs its kitchen things', { timeout: 90000 }, async () => {
+        // Each kitchen thing in a level has to matter. Without its toaster (or
+        // without its toast), the door can't be reached. Burners, blenders,
+        // rolling pins, faucets and fridges only get in the way, so instead:
+        // if each one could never be passed (its cells were lava), the door
+        // couldn't be reached either. So you have to deal with every one.
+        const finished = r => r.exit && r.cores.every(Boolean);
+        const blocked = cells => {
+          const l = parseLevel(def);
+          for (const c of cells) {
+            l.tiles[c.row][c.col] = TileKind.LAVA;
+          }
+          return finished(solveLevel(l));
+        };
+        const row = (col, r, width) =>
+          Array.from({ length: width }, (_, k) => ({ col: col + k, row: r }));
+        const toasters = def.toasters || [];
+        if (toasters.length) {
+          expect(finished(solveLevel(parseLevel({ ...def, toasters: [] })))).toBe(false);
+          const noToast = toasters.map(t => ({ ...t, toast: undefined }));
+          expect(finished(solveLevel(parseLevel({ ...def, toasters: noToast })))).toBe(false);
+        }
+        if (def.type === 'boss') {
+          return;
+        }
+        const obstacles = [
+          ...kitchenBurners(def).map(b => row(b.col, b.row, b.width)),
+          ...kitchenBlenders(def).map(b => [{ col: b.col, row: b.row }]),
+          ...(def.rollingPins || []).map(p => {
+            const [c0, c1] = [p.at[0], p.to].sort((a, b) => a - b);
+            return row(c0, p.at[1], c1 - c0 + 1);
+          }),
+          ...kitchenFaucets(level).map(f => {
+            const cells = [];
+            for (let r = f.row; r * TILE < f.floor; r++) {
+              cells.push({ col: f.col, row: r });
+            }
+            return cells;
+          }),
+          ...kitchenFridges(def).map(f => {
+            const cells = [];
+            for (let r = f.r0; r <= f.r1; r++) {
+              cells.push(...row(f.c0, r, f.c1 - f.c0 + 1));
+            }
+            return cells;
+          }),
+        ];
+        for (const cells of obstacles) {
+          await new Promise(resolve => setTimeout(resolve, 0));
+          expect(blocked(cells)).toBe(false);
+        }
+      });
+
+      it('needs its forest things', { timeout: 90000 }, () => {
+        // Each forest thing the level checker can use has to matter: without
+        // it, the door (or a honey jar) can't be reached. And the checker
+        // never goes near the water hidden under a soggy leaf pile.
+        const fields = ['woodpeckers', 'mushrooms', 'hollowLogs', 'leafPiles'].filter(
+          f => (def[f] || []).length
+        );
+        for (const field of fields) {
+          const without = solveLevel(parseLevel({ ...def, [field]: [] }));
+          expect(without.exit && without.cores.every(Boolean)).toBe(false);
+        }
+        if (level.leafPiles.some(p => p.water)) {
+          for (const p of solveLevel(level).reached) {
+            expect(circleHitsDeadly(level, p, END_RADIUS * 0.6)).toBe(false);
+          }
+        }
+      });
+
+      it('can be finished with every tower of toy blocks knocked over', { timeout: 90000 }, () => {
+        if (!level.towers.length) {
+          return;
+        }
+        const toppled = new Set(level.towers.map((_t, i) => i));
+        expect(solveLevel({ ...level, solverState: { toppled } }).exit).toBe(true);
+      });
+
       it('never rains sour candy on ice cream (you have to stand on it)', () => {
         level.tiles.forEach((row, r) =>
           row.forEach((kind, col) => {
@@ -401,8 +720,8 @@ describe('levels', () => {
             let caught;
             if (def.chaser.kind === 'rise') {
               caught = pos.y < level.exit.y + 24;
-            } else if (def.chaser.kind === 'wall') {
-              // The firewall's front edge reaching the door.
+            } else if (def.chaser.kind === 'wall' || def.chaser.kind === 'bear') {
+              // The firewall's front edge (or the teddy bear's snout) reaching the door.
               caught = pos.dir > 0 ? pos.x > level.exit.x - 24 : pos.x < level.exit.x + 24;
             } else {
               caught = pos.x + pos.radius > level.exit.x - 24;

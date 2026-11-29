@@ -1,7 +1,8 @@
 // All the levels in Slimy Stretch. See src/logic/level.js for the map legend.
 //
 // type:   'normal'  - reach the exit
-//         'collect' - the exit stays locked until every power core (P) is taken
+//         'collect' - the exit stays locked until every power core (P) is taken (pearls on
+//                     the island, honey jars in the forest...)
 //         'escape'  - something is chasing you; reach the exit before it gets you
 //         'boss'    - beat the boss (boss: 'crystal' for the crystal robot, 'machine'
 //                     for the factory's big machine: R marks its mouth, plus
@@ -17,6 +18,9 @@
 //         'wall' = the computer's firewall, a wall of fire sweeping sideways across the
 //         whole level: { kind: 'wall', dir: 1, delay, speed } (dir 1 comes in from the
 //         left edge, -1 from the right; speed in pixels per second)
+//         'bear' = the toy box's GIANT teddy bear, as tall as the whole level, that a
+//         kid's hand walks in from the left edge one step at a time: { kind: 'bear',
+//         delay, speed } (speed is how far it goes each second, on average)
 // wind:   gusts that push the end you're dragging: { every, gust, strength, dir }
 //         (a gust every `every` seconds, lasting `gust` seconds; dir 1 = right, -1 = left).
 //         The wind also pulls kites (k) along; they sink slowly while it's calm.
@@ -120,6 +124,84 @@
 // helpers: robot helpers { at: [col, row], to, speed } that walk back and forth along the
 //         floor between `at` and column `to` (speed default 50). Stick to the top of one and
 //         it carries you along. Their path must be empty, with a floor under it.
+// jacks:  which way each jack-in-the-box (7, in reading order) launches you, like boosters
+//         (default 'up'). A launch must land you somewhere you can stick.
+// towers: towers of toy blocks { at: [col, row], height, fall } standing `height` blocks
+//         tall (default 4) up from their bottom block at `at`, in cells that are empty in the
+//         map, on a floor. They're solid but not sticky. Bump one and it topples over to its
+//         `fall` side ('left' or 'right', default 'right'; draw it leaning that way): the
+//         bottom block stays, and the k-th block above it lands k columns over, on top of
+//         whatever is there. Falling blocks hurt; landed ones are sticky blocks, and stay
+//         toppled even after you die. They must never bury anything.
+// balls:  bouncy balls { at: [col, row], height, dir, speed } that bounce `height` tiles high
+//         (default 3) off every floor, going right (dir 1, the default) or left (dir -1) at
+//         `speed` (default 90) and bouncing off walls. They knock you away, but never hurt.
+// trains: toy trains { at: [col, row], to, length, speed } that chug back and forth along a
+//         track on the floor between `at` (where the back of the train starts) and column
+//         `to` (`length` tiles long, default 3; speed default 75). Ride on the roof; standing
+//         in front of one while it's moving, you get run over. The whole track must be empty,
+//         with a floor under it.
+// woodpeckers: woodpeckers { holes: [[col, row], ...] } that peck holes in smooth tree trunks
+//         (ice, I, which the forest draws as birch bark). It dozes by the first hole until the
+//         slime comes close, then pecks the holes in order (from a side of the trunk that's
+//         open), flying from one to the next. Each hole makes that cell sticky, for good.
+// mushrooms: giant mushrooms { at: [col, row], width } with a cap `width` tiles wide (default 3)
+//         starting at `at`, in empty cells. The cap is solid and sticky, and bounces you up
+//         high like a hammock when you land on top (the stalk under it is just for looks).
+// hollowLogs: hollow logs { at: [col, row], length } lying on their side, `length` tiles long
+//         (default 4): the hollow inside is row `row`, starting at column `col`, and the bark
+//         is the row above and the row below (all empty cells in the map; a token or honey jar
+//         can be inside). The bark is solid and sticky; squeeze through the inside like a
+//         tunnel. Bees can't follow you in there.
+// rollingLogs: rolling logs { at: [col, row], to, speed } that roll back and forth along the
+//         floor between `at` and column `to` (speed default 90), stopping for a moment at each
+//         end. They hurt if they run you over (not while they're stopped). The path must be
+//         empty, with a floor under it.
+// leafPiles: leaf piles { at: [col, row], width } covering `width` cells (default 2) of row
+//         `row`, on the ground. Over empty cells (or a token) it's safe: not solid, but you
+//         sink in and stick. Over water (W) it hides the water, which still hurts, but those
+//         piles look soggy and sparkle a little, and stay uncovered once you find one. A pile
+//         covers one or the other, never both.
+// squirrels: squirrels { at: [col, row], to } sitting on a branch (a one-way platform just
+//         under `at`). When you're below, one scampers along its branch (between `at` and
+//         column `to`) to get over you, holds up an acorn (or a pinecone) and drops it. They
+//         hurt.
+// hives:  beehives { at: [col, row] } hanging from a branch or ledge just above cell `at`. Come
+//         too close and they buzz, then the bees chase you (they hurt if they catch you) until
+//         you get far enough away, hide in a hollow log, or they get tired; then they fly home
+//         and rest. In the forest, collect levels have you collect honey jars (P).
+// burners: stove burners { at: [col, row], width, on, off, offset } on a stove top: `width` cells
+//         (default 2) of row `row`, empty cells over a floor. Each is off for `off` seconds
+//         (default 3; it glows orange for the last second, as a warning), then hot for `on`
+//         seconds (default 2). Hot flames hurt. Burners take turns unless `offset` says otherwise.
+// blenders: blenders and mixers { at: [col, row], kind: 'blender' | 'mixer', idle, whirl, offset }
+//         standing on a counter in empty cell `at` (and the one above it, for the jar). Each rests
+//         `idle` seconds (default 3), rattles for 1, then whirls for `whirl` (default 3): it pulls
+//         on you (gently far away, harder up close; you can always stretch away) and getting
+//         sucked right in hurts.
+// rollingPins: rolling pins { at: [col, row], to, speed } that roll back and forth along a counter
+//         between `at` and column `to` (speed default 100), stopping for a moment at each end.
+//         They flatten you if they roll over you (not while they're stopped). The path must be
+//         empty, with a counter under it.
+// faucets: faucets { at: [col, row], on, off, offset, fill } hanging from whatever is above the
+//         empty cell `at`. Off for `off` seconds (default 4, dripping for the last bit as a
+//         warning), then pouring for `on` (default 3): the water falls straight down into the
+//         sink below (a run of water cells, W, with walls on both sides), which fills up `fill`
+//         tiles (default 1) and drains again when it's off. The stream and the water hurt.
+// toasters: toasters { at: [col, row], dir, toast: [col, row], width } on a counter in empty cell
+//         `at`. Touch one and it pops: it launches you `dir` (like boosters, default 'up'; it must
+//         land you somewhere you stick), and its toast flies out and lands as a sticky platform
+//         in the `width` (default 2) empty cells starting at `toast`, for good.
+// fridges: fridges { from: [col, row], to: [col, row], door: 'left' | 'right', open, closed, offset }:
+//         the inside of the fridge (its shelves are ice walls, I). The doorway is the column just
+//         outside it on the `door` side (empty cells): the door swings shut there for `closed`
+//         seconds (default 3), after rattling for a moment, then open for `open` (default 4). It
+//         waits while you're in the doorway, so it never shuts on you.
+//         In the kitchen, collect levels have you collect golden eggs (P). The boss is
+//         boss: 'bombird', the Fried Bombird: R marks its middle (it flies from side to side of
+//         its arena at that height), plus arena: { from: [col, row], to: [col, row],
+//         drop: [col, row] }: it crashes onto the arena's floor when you get into its frying
+//         pan, and you're dropped back at `drop`.
 
 export const WORLDS = [
   { id: 'lab', name: 'The Lab', theme: 'lab' },
@@ -137,6 +219,9 @@ export const WORLDS = [
   { id: 'haunted', name: 'The Haunted House', theme: 'haunted' },
   { id: 'computer', name: 'Inside the Computer', theme: 'computer' },
   { id: 'robots', name: 'The Robot Factory', theme: 'robots' },
+  { id: 'toys', name: 'The Toy Box', theme: 'toys' },
+  { id: 'forest', name: 'The Forest', theme: 'forest' },
+  { id: 'kitchen', name: 'The Kitchen', theme: 'kitchen' },
 ];
 
 export const LEVELS = [
@@ -1891,6 +1976,419 @@ export const LEVELS = [
       'I............................................#',
       'I.S..........,.C.......M.......R.......M....E#',
       '#>>>>>>>>>>>>######....M...............M.....#',
+      '##############################################',
+    ],
+  },
+  // ------------------------------------------------------------- THE TOY BOX
+  {
+    id: '16-1',
+    world: 'toys',
+    name: "Child's Play",
+    type: 'normal',
+    hint: 'Wind-up toys hurt, so hop over them! Spinning tops just bump you. Touch the jack-in-the-box: POP!',
+    // The jack-in-the-box is the only way out of the shiny plastic toy box you start in.
+    jacks: ['up'],
+    map: [
+      '########################################',
+      '#......................................#',
+      '#.....T................................#',
+      '#......................................#',
+      '#......................................#',
+      '#............##........................#',
+      'IIIIIIIIIIII....II######...............#',
+      'I................I######...............#',
+      'I................I######.........T.....#',
+      'I......T.........I######...............#',
+      'I..--..---.......I######..----...XX....#',
+      'I................I######...............#',
+      'I.S..)....`..7...I######^^...)...`..E..#',
+      '########################################',
+    ],
+  },
+  {
+    id: '16-2',
+    world: 'toys',
+    name: 'Block Party',
+    type: 'normal',
+    hint: 'Bump a tower of blocks and it topples over the way it leans. Stay out of the way, then climb the blocks! Bouncy balls just knock you away.',
+    // The tower at the bottom of the slippery plastic slide falls onto it, one block on each step.
+    towers: [
+      { at: [17, 13], height: 7, fall: 'right' },
+      { at: [37, 13], height: 4, fall: 'left' },
+    ],
+    balls: [
+      { at: [9, 6], height: 4 },
+      { at: [34, 5], height: 5, dir: -1 },
+    ],
+    map: [
+      '##########IIIIIIIIIIIIIIIII#################',
+      '#..........................................#',
+      '#....T.....................................#',
+      '#..........................................#',
+      '#.......................................T..#',
+      '#.........................T................#',
+      '#..........................................#',
+      '#..........................................#',
+      '#.....T................I######.............#',
+      '#.....................II######.............#',
+      '#..----..............III######.............#',
+      '#...................IIII######.............#',
+      '#..................IIIII######.............#',
+      '#.S...............IIIIII######.^^........E.#',
+      '############################################',
+    ],
+  },
+  {
+    id: '16-3',
+    world: 'toys',
+    name: 'Off the Rails',
+    type: 'normal',
+    hint: "All aboard! Ride on the toy train's roof across the shiny plastic floor, but don't get run over!",
+    // The only way across the slippery plastic floor...
+    trains: [{ at: [11, 13], to: 32 }],
+    // ...and the only way up to the door.
+    jacks: ['up'],
+    towers: [{ at: [38, 13], height: 4, fall: 'right' }],
+    // (It bounces too low to get over the bumper and into the train's way.)
+    balls: [{ at: [5, 8], height: 1.5 }],
+    map: [
+      '##########IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
+      '#..............................................I',
+      '#..............................................I',
+      '#...T..........................................I',
+      '#..............................................I',
+      '#............................................E.I',
+      '#..........................................####I',
+      '#..............................................I',
+      '#..............................................I',
+      '#....................................T.........I',
+      '#............T.................................I',
+      '#..............................................I',
+      '#.........#....................................I',
+      '#.S...`...#........................#........7).I',
+      '###########IIIIIIIIIIIIIIIIIIIIIIII#############',
+    ],
+  },
+  {
+    id: '16-4',
+    world: 'toys',
+    name: 'Grin and Bear It',
+    type: 'escape',
+    hint: "Uh oh, playtime! A giant hand is walking a GIANT teddy bear after you. Don't let it squish you: run for the door!",
+    chaser: { kind: 'bear', delay: 6, speed: 28 },
+    // The tower falls onto the plastic slide, one block on each step...
+    towers: [{ at: [13, 12], height: 5, fall: 'right' }],
+    // ...and the jack-in-the-box gets you over the tall plastic wall.
+    jacks: ['up'],
+    balls: [
+      { at: [31, 3], height: 4 },
+      { at: [58, 4], height: 4, dir: -1 },
+    ],
+    map: [
+      '########IIIIIIIIIIIIIIIII#############IIIIIIIIIIIII#############',
+      '#..............................................................#',
+      '#..............................................................#',
+      '#..............................................................#',
+      '#..T..........................T................................#',
+      '#.........................................##I.##...............#',
+      '#............................---............I..................#',
+      '#...........................................I...........T......#',
+      '#....................C......................I..................#',
+      '#...---..........I#####..---................I....---...---.....#',
+      '#...............II#####.....................I..................#',
+      '#..............III#####.....................I..................#',
+      '#.S.....).....IIII#####....`......`........7I.......).........E#',
+      '################################################################',
+    ],
+  },
+  // -------------------------------------------------------------- THE FOREST
+  {
+    id: '17-1',
+    world: 'forest',
+    name: 'Knock on Wood',
+    type: 'normal',
+    hint: 'Smooth tree trunks are too slippery to stick to... but listen for the woodpecker! Bounce on the big mushrooms!',
+    // Each woodpecker pecks its holes in order, from the bottom up.
+    woodpeckers: [
+      {
+        holes: [
+          [12, 13],
+          [12, 10],
+          [12, 6],
+        ],
+      },
+      {
+        holes: [
+          [36, 9],
+          [36, 5],
+        ],
+      },
+    ],
+    mushrooms: [{ at: [4, 14] }, { at: [20, 14] }],
+    map: [
+      '............................................',
+      '............................................',
+      '.........................................E..',
+      '......................................#####.',
+      '............T...............................',
+      '....................................I.......',
+      '............I.......................I.......',
+      '.......T....I.......................I.......',
+      '...--------.I......#########........I.......',
+      '............I.......................I.......',
+      '............I.......................I.......',
+      '............I.................##############',
+      '............I..............T..##############',
+      '............I.................##############',
+      '............I.................##############',
+      '..S.........I.................##############',
+      '########################WWWWWW##############',
+      '############################################',
+    ],
+  },
+  {
+    id: '17-2',
+    world: 'forest',
+    name: 'Leaf It to Me',
+    type: 'normal',
+    hint: 'Fallen birch logs are slippery, but you can sink into leaf piles. Soggy, sparkly piles hide water! And watch out for squirrels!',
+    // The safe piles are the only way across the slippery logs; the soggy
+    // ones down in the dips hide puddles.
+    leafPiles: [
+      { at: [13, 12] },
+      { at: [19, 12] },
+      { at: [25, 12] },
+      { at: [31, 12] },
+      { at: [11, 13] },
+      { at: [16, 13] },
+      { at: [22, 13] },
+      { at: [28, 13] },
+      { at: [34, 13] },
+    ],
+    squirrels: [
+      { at: [15, 4], to: 19 },
+      { at: [27, 4], to: 31 },
+    ],
+    map: [
+      '..................................................',
+      '..................................................',
+      '..................................................',
+      '..................................................',
+      '..................................................',
+      '..............-------.....-------.................',
+      '..................................................',
+      '..................................................',
+      '..................................................',
+      '......T...........................................',
+      '.........................T........................',
+      '..................................................',
+      '..S.......................T............C.......E..',
+      '##########IWWIIIWWIIIIWWIIIIWWIIIIWWI#############',
+      '##################################################',
+    ],
+  },
+  {
+    id: '17-3',
+    world: 'forest',
+    name: 'Mind Your Beeswax',
+    type: 'normal',
+    hint: "Don't get too close to the beehives! If the bees chase you, get far away or hide inside a hollow log. And look out for rolling logs!",
+    // One hollow log is the bridge over the stream (crawl through to sneak
+    // under the bees), and the other is the only way under the giant tree.
+    hollowLogs: [
+      { at: [12, 11], length: 12 },
+      { at: [30, 11], length: 8 },
+    ],
+    hives: [{ at: [9, 9] }, { at: [17, 6] }, { at: [41, 9] }],
+    rollingLogs: [{ at: [24, 12], to: 28, speed: 80 }],
+    map: [
+      '..............................IIIIIIII..............',
+      '..............................IIIIIIII..............',
+      '..............................IIIIIIII..............',
+      '..............................IIIIIIII..............',
+      '..............................IIIIIIII..............',
+      '................----..........IIIIIIII..............',
+      '..............................IIIIIIII..............',
+      '..............................IIIIIIII..............',
+      '.......-----..................IIIIIIII.-----........',
+      '..............................IIIIIIII..............',
+      '.....T..............................................',
+      '..................T...............T.................',
+      '..S..............................................E..',
+      '##############WWWWWWWW########IIIIIIII##############',
+      '####################################################',
+    ],
+  },
+  {
+    id: '17-4',
+    world: 'forest',
+    name: 'Out of the Woods',
+    type: 'collect',
+    hint: 'Collect all the honey jars to open the door... but the bees are guarding them! Use everything you know to get out of the woods.',
+    leafPiles: [
+      { at: [13, 15] },
+      { at: [18, 15] },
+      { at: [10, 16] },
+      { at: [15, 16] },
+      { at: [21, 16] },
+    ],
+    squirrels: [{ at: [14, 8], to: 18 }],
+    // The tall tree blocks the way: climb the woodpecker's holes.
+    woodpeckers: [
+      {
+        holes: [
+          [29, 13],
+          [29, 10],
+          [29, 6],
+        ],
+      },
+    ],
+    mushrooms: [{ at: [40, 14] }],
+    // A bridge over the stream, and a tunnel under the giant tree.
+    hollowLogs: [
+      { at: [48, 8], length: 10 },
+      { at: [63, 8], length: 6 },
+    ],
+    rollingLogs: [{ at: [58, 9], to: 62 }],
+    // Every honey jar has bees guarding it.
+    hives: [{ at: [31, 6] }, { at: [42, 3] }, { at: [52, 4] }, { at: [71, 6] }],
+    map: [
+      '...............................................................IIIIII.........',
+      '...............................................................IIIIII.........',
+      '.........................................----..................IIIIII.........',
+      '...................................................----........IIIIII.........',
+      '.............................T..P..............................IIIIII.........',
+      '..............................----.............................IIIIII.----....',
+      '.............................I..............P..................IIIIII.........',
+      '.............................I.........#######................................',
+      '.............................I.......................P............T...........',
+      '.............-------.........I..........................................P..E..',
+      '.............................I.................I##WWWWWW#######IIIIII#########',
+      '.............................I.................I##WWWWWW######################',
+      '.............................I.................I##############################',
+      '.............................I.................I##############################',
+      '.............................I.................I##############################',
+      '..S..........T...............I......C..........I##############################',
+      '#########IWWIIIWWIIIIWWI######################################################',
+      '##############################################################################',
+    ],
+  },
+  // ------------------------------------------------------------- THE KITCHEN
+  {
+    id: '18-1',
+    world: 'kitchen',
+    name: "Now We're Cooking",
+    type: 'normal',
+    hint: 'Stove burners glow orange, then get HOT: wait for them to cool down! Touch the toaster: POP!',
+    // Two burners on the stove, under the range hood: the only way across.
+    burners: [{ at: [13, 9] }, { at: [17, 9] }],
+    // The toaster pops you up under the cabinet, and its toast is the bridge to the door.
+    toasters: [{ at: [25, 10], toast: [30, 6] }],
+    map: [
+      'IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
+      '#...........IIIIIIIII...####...............#',
+      '#...........IIIIIIIII...####...T...........#',
+      '#...........IIIIIIIII...####...............#',
+      '#...........IIIIIIIII......................#',
+      '#....T......IIIIIIIII....................E.#',
+      '#...........IIIIIIIII............I##########',
+      '#...........IIIIIIIII............I##########',
+      '#..-----........T................I##########',
+      '#................................I##########',
+      '#...........#########..C.........I##########',
+      '#...........#########..######....I##########',
+      '#...........#########..######....I##########',
+      '#.S......)..#########..######....I##########',
+      '############################################',
+    ],
+  },
+  {
+    id: '18-2',
+    world: 'kitchen',
+    name: 'Blender Bender',
+    type: 'normal',
+    hint: "Rolling pins flatten you, so wait for one to stop! Whirling blenders and mixers suck you in: don't get too close.",
+    // Each rolling pin rolls along a whole counter you have to cross.
+    rollingPins: [
+      { at: [17, 8], to: 6 },
+      { at: [41, 6], to: 37 },
+    ],
+    // Cross the blender and the mixer while they're resting.
+    blenders: [{ at: [25, 9] }, { at: [30, 9], kind: 'mixer' }],
+    map: [
+      'IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
+      '#............................................#',
+      '#............................................#',
+      '#............................................#',
+      '#...........T................................#',
+      '#...........................T................#',
+      '#.........----.............................E.#',
+      '#....................................#########',
+      '#....................................#########',
+      '#.....############.....C.............#########',
+      '#.....############....############...#########',
+      '#.....############....############...#########',
+      '#.....############....############...#########',
+      '#.S...############....############.T.#########',
+      '##############################################',
+    ],
+  },
+  {
+    id: '18-3',
+    world: 'kitchen',
+    name: 'Chill Out',
+    type: 'normal',
+    hint: 'Climb up inside the fridge (the shelves are icy!) before its door swings shut. Cross the sink when the faucet is off!',
+    // The only way up is inside the fridge; its door swings shut now and then.
+    fridges: [{ from: [1, 3], to: [6, 14], door: 'right' }],
+    // The faucet fills the sink you have to cross.
+    faucets: [{ at: [28, 3] }],
+    map: [
+      'IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
+      '#IIIIIII..................#####..............#',
+      '########.......T..........#####..............#',
+      '#............................................#',
+      '#............................................#',
+      '#.......#############........................#',
+      '#.................................T..........#',
+      '#.IIII.......................................#',
+      '#.......................C...............E....#',
+      '#.....................I####...################',
+      '#...T.................I####WWW################',
+      '#..IIII...............I#######################',
+      '#.....................I#######################',
+      '#.....................I#######################',
+      '#.........S...........I#######################',
+      '##############################################',
+    ],
+  },
+  {
+    id: '18-4',
+    world: 'kitchen',
+    name: 'Sunny Side Up',
+    type: 'boss',
+    hint: 'Collect the golden eggs, then fight the Fried Bombird! Dodge its exploding eggs, climb the shelves and jump into its frying pan!',
+    boss: 'bombird',
+    // The Fried Bombird flies along the top of the arena (at R). Each hit drops
+    // you back on the floor at `drop`; beat it for the last golden egg.
+    arena: { from: [20, 1], to: [44, 14], drop: [32, 14] },
+    rollingPins: [{ at: [17, 8], to: 12 }],
+    map: [
+      'IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
+      '#..................I.........................I',
+      '#..................I.........................I',
+      '#....P.............I.........................I',
+      '#..-----........T..I............R............I',
+      '#..................I.........................I',
+      '#.........P........I.........................I',
+      '#.......------.....I.........................I',
+      '#..................I.....---......---....---.I',
+      '#...........######.I.........................I',
+      '#...........######.I.........................I',
+      '#...-----...######...........................#',
+      '#...........######....----....----....----...#',
+      '#.........P.######...........................#',
+      '#.S.........######...C....................E..#',
       '##############################################',
     ],
   },

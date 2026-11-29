@@ -73,6 +73,9 @@ import { TILE } from './constants.js';
 //   ]  alarm door (open, but slams shut for a while when the alarm goes off)
 //   6  sniper robot (puts a red dot on you, then fires a laser bolt where you were)
 //   ,  spring pad (launches you like a catapult; def.springs says which way each one points)
+//   7  jack-in-the-box (pops up and launches you; def.jacks says which way each one points)
+//   )  wind-up toy (marches along its floor, winds down, winds back up; it hurts)
+//   `  spinning top (spins along its floor and knocks you away; it never hurts)
 //   .  empty
 
 export const TileKind = {
@@ -126,6 +129,14 @@ export const TileKind = {
   GLITCH: 47,
   POPUP: 48, // an open pop-up window's spot (never in a map)
   ALARM_DOOR: 49, // a slammed-shut alarm door (never in a map: they start open)
+  TOY_TOWER: 50, // a standing tower of toy blocks (from def.towers; solid, NOT sticky)
+  TOY_BLOCK: 51, // a toy block from a tower that toppled over (sticky)
+  MUSHROOM: 52, // a giant mushroom cap (from def.mushrooms; solid, sticky, bounces you up)
+  BARK_HOLE: 53, // a hole a woodpecker pecked in a tree trunk (sticky; never in a map)
+  HOLLOW_LOG: 54, // the bark of a hollow log (from def.hollowLogs; solid, sticky)
+  LEAF_PILE: 55, // a safe leaf pile (from def.leafPiles; not solid, but you sink in and stick)
+  TOAST: 56, // toast that popped out of a toaster (sticky; never in a map, see kitchen.js)
+  FRIDGE_DOOR: 57, // a shut fridge door (solid, NOT sticky; never in a map, see kitchen.js)
 };
 
 // Tiles that work like one-way platforms: stretch up through them from
@@ -146,8 +157,8 @@ export function isPlatformKind(kind) {
 }
 
 /**
- * Hammocks, bouncy flowers, moon rocks, gumdrops and beds bounce you up high
- * when you land on them.
+ * Hammocks, bouncy flowers, moon rocks, gumdrops, beds and giant mushrooms
+ * bounce you up high when you land on them.
  */
 export function isBouncyKind(kind) {
   return (
@@ -155,7 +166,8 @@ export function isBouncyKind(kind) {
     kind === TileKind.FLOWER ||
     kind === TileKind.MOON_ROCK ||
     kind === TileKind.GUMDROP ||
-    kind === TileKind.BED
+    kind === TileKind.BED ||
+    kind === TileKind.MUSHROOM
   );
 }
 
@@ -215,6 +227,13 @@ const SOLID = new Set([
   TileKind.GLITCH,
   TileKind.POPUP,
   TileKind.ALARM_DOOR,
+  TileKind.TOY_TOWER,
+  TileKind.TOY_BLOCK,
+  TileKind.MUSHROOM,
+  TileKind.BARK_HOLE,
+  TileKind.HOLLOW_LOG,
+  TileKind.TOAST,
+  TileKind.FRIDGE_DOOR,
 ]);
 const STICKY = new Set([
   TileKind.WALL,
@@ -245,8 +264,14 @@ const STICKY = new Set([
   TileKind.STREAM_LEFT,
   TileKind.GLITCH,
   TileKind.POPUP,
-  // Webs are the only sticky thing that isn't solid.
+  TileKind.TOY_BLOCK,
+  TileKind.MUSHROOM,
+  TileKind.BARK_HOLE,
+  TileKind.HOLLOW_LOG,
+  TileKind.TOAST,
+  // Webs and leaf piles are the only sticky things that aren't solid.
   TileKind.WEB,
+  TileKind.LEAF_PILE,
 ]);
 
 export function isSolidKind(kind) {
@@ -336,6 +361,13 @@ export function parseLevel(def) {
     alarmDoors: [],
     snipers: [],
     springs: [],
+    jacks: [],
+    windups: [],
+    tops: [],
+    towers: [],
+    mushrooms: [],
+    hollowLogs: [],
+    leafPiles: [],
     // Which way is down: 1 normally, -1 while a gravity switch has flipped it.
     gravity: 1,
     // Zero gravity zones, as pixel rectangles (see def.zeroG).
@@ -617,6 +649,15 @@ export function parseLevel(def) {
         case ',':
           level.springs.push({ ...center, col, row });
           break;
+        case '7':
+          level.jacks.push({ ...center, col, row });
+          break;
+        case ')':
+          level.windups.push({ ...center, col, row });
+          break;
+        case '`':
+          level.tops.push({ ...center, col, row });
+          break;
         case '.':
           break;
         default:
@@ -634,6 +675,11 @@ export function parseLevel(def) {
   findCartTracks(level);
   aimBoosters(level);
   aimSprings(level);
+  aimJacks(level);
+  placeTowers(level);
+  placeMushrooms(level);
+  placeHollowLogs(level);
+  placeLeafPiles(level);
   findRopes(level);
   if (!level.exit && def.type !== 'boss') {
     throw new Error(`${def.id}: map has no exit (E)`);
@@ -716,6 +762,145 @@ function aimSprings(level) {
     s.dir = dir;
     s.angle = Math.atan2(BOOSTER_DIRS[dir].y, BOOSTER_DIRS[dir].x);
   });
+}
+
+/**
+ * `def.jacks[i]` says which way the i-th jack-in-the-box (in reading order)
+ * launches you, just like rocket boosters (default 'up').
+ */
+function aimJacks(level) {
+  const dirs = level.def.jacks || [];
+  if (dirs.length > level.jacks.length) {
+    throw new Error(
+      `${level.def.id}: jacks lists more directions than there are jack-in-the-boxes`
+    );
+  }
+  level.jacks.forEach((j, i) => {
+    const dir = dirs[i] || 'up';
+    if (!BOOSTER_DIRS[dir]) {
+      throw new Error(`${level.def.id}: unknown jack-in-the-box direction '${dir}'`);
+    }
+    j.dir = dir;
+    j.angle = Math.atan2(BOOSTER_DIRS[dir].y, BOOSTER_DIRS[dir].x);
+  });
+}
+
+/**
+ * Towers of toy blocks (def.towers): { at: [col, row], height, fall } stands
+ * `height` blocks tall (default 4) on top of cell `at` (its bottom block), and
+ * topples over to the `fall` side ('left' or 'right', default 'right') when the
+ * slime bumps into it. Standing blocks are solid but not sticky.
+ */
+function placeTowers(level) {
+  for (const t of level.def.towers || []) {
+    const [col, row] = t.at;
+    const height = t.height || 4;
+    const fall = t.fall || 'right';
+    if (fall !== 'left' && fall !== 'right') {
+      throw new Error(`${level.def.id}: unknown tower fall direction '${fall}'`);
+    }
+    if (row - height + 1 < 0) {
+      throw new Error(
+        `${level.def.id}: the tower at ${col},${row} sticks out of the top of the map`
+      );
+    }
+    const cells = [];
+    for (let k = 0; k < height; k++) {
+      cells.push({ col, row: row - k });
+      level.tiles[row - k][col] = TileKind.TOY_TOWER;
+    }
+    level.towers.push({ col, row, height, dir: fall === 'left' ? -1 : 1, cells });
+  }
+}
+
+/**
+ * Mark the cells of a forest thing (a mushroom cap, a hollow log...) in the
+ * tiles. They must all be empty in the map (or one of the `allowed` characters).
+ */
+function placeCells(level, what, cells, kind, allowed = '.') {
+  for (const c of cells) {
+    if (!allowed.includes(level.def.map[c.row]?.[c.col] ?? '#')) {
+      throw new Error(`${level.def.id}: ${what} at ${c.col},${c.row} isn't in an empty cell`);
+    }
+    level.tiles[c.row][c.col] = kind;
+  }
+}
+
+/**
+ * Giant mushrooms (def.mushrooms): { at: [col, row], width } is a cap `width`
+ * tiles wide (default 3) starting at `at`. Caps are solid and sticky, and
+ * bounce you up high when you land on top, like hammocks. (The stalk under
+ * the cap is just for looks.)
+ */
+function placeMushrooms(level) {
+  for (const m of level.def.mushrooms || []) {
+    const [col, row] = m.at;
+    const width = m.width || 3;
+    const cells = [];
+    for (let k = 0; k < width; k++) {
+      cells.push({ col: col + k, row });
+    }
+    placeCells(level, 'a mushroom', cells, TileKind.MUSHROOM);
+    level.mushrooms.push({ col, row, width, cells });
+  }
+}
+
+/**
+ * Hollow logs (def.hollowLogs): { at: [col, row], length } lies on its side,
+ * `length` tiles long (default 4), with the hollow inside it in row `row`
+ * starting at column `col`. Its bark (the rows just above and below the
+ * inside) is solid and sticky; squeeze through the inside like a tunnel.
+ */
+function placeHollowLogs(level) {
+  for (const h of level.def.hollowLogs || []) {
+    const [col, row] = h.at;
+    const length = h.length || 4;
+    const bark = [];
+    const inside = [];
+    for (let k = 0; k < length; k++) {
+      bark.push({ col: col + k, row: row - 1 }, { col: col + k, row: row + 1 });
+      inside.push({ col: col + k, row });
+    }
+    placeCells(level, 'a hollow log', bark, TileKind.HOLLOW_LOG);
+    // (A token or a power core can be hidden inside.)
+    placeCells(level, 'a hollow log', inside, TileKind.EMPTY, '.TP');
+    level.hollowLogs.push({ col, row, length });
+  }
+}
+
+/**
+ * Leaf piles (def.leafPiles): { at: [col, row], width } covers `width` cells
+ * (default 2) of row `row`, starting at `at`, hiding what's there. Over empty
+ * cells it's soft and safe: not solid, but you sink in and stick to it. Over
+ * water (W) it hides the water, which still hurts. A pile hides one or the
+ * other, never both (a token can hide in a safe one), and there's a floor
+ * under it.
+ */
+function placeLeafPiles(level) {
+  for (const p of level.def.leafPiles || []) {
+    const [col, row] = p.at;
+    const width = p.width || 2;
+    const chars = new Set();
+    const cells = [];
+    for (let k = 0; k < width; k++) {
+      cells.push({ col: col + k, row });
+      // (A token can hide in a safe leaf pile, too.)
+      const ch = level.def.map[row]?.[col + k];
+      chars.add(ch === 'T' ? '.' : ch);
+    }
+    const water = chars.has('W');
+    if (chars.size !== 1 || !(water || chars.has('.'))) {
+      throw new Error(
+        `${level.def.id}: the leaf pile at ${col},${row} must cover all empty cells or all water`
+      );
+    }
+    if (!water) {
+      for (const c of cells) {
+        level.tiles[c.row][c.col] = TileKind.LEAF_PILE;
+      }
+    }
+    level.leafPiles.push({ col, row, width, water, cells });
+  }
 }
 
 /** A zero gravity zone { from: [col, row], to: [col, row] } as a rectangle in pixels. */

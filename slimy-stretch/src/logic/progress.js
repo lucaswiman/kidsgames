@@ -70,3 +70,8 @@ export function hasSuperStretch(progress) {
 export function hasMegaSlime(progress) {
   return !!progress.megaSlime || !!progress.best['15-4'];
 }
+
+/** Slime Jet is the reward for beating the Fried Bombird. */
+export function hasSlimeJet(progress) {
+  return !!progress.slimeJet || !!progress.best['18-4'];
+}

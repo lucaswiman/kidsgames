@@ -46,6 +46,7 @@ export const ELEVATOR_SPEED = 70; // space elevators (see floatingPlatforms)
 export const DUMBWAITER_SPEED = 60; // the haunted house's dumbwaiters (see floatingPlatforms)
 export const LIFT_SPEED = 70; // the robot factory's lifts (see floatingPlatforms)
 export const HELPER_SPEED = 50; // the robot factory's robot helpers (see floatingPlatforms)
+export const TRAIN_SPEED = 75; // the toy box's toy trains (see floatingPlatforms)
 
 export const KITE_STRING = 2.2 * TILE; // how far below the kite the end of its string hangs
 export const KITE_GRAB = 30;
@@ -169,7 +170,9 @@ export function rainbowArc(def) {
  * they say otherwise, dumbwaiters 1.) The robot factory's robot helpers
  * (def.helpers) are floating islands 1 tile wide that walk back and forth
  * along a floor: { at: [col, row], to, speed } walks between `at` and
- * column `to`.
+ * column `to`. The toy box's toy trains (def.trains) chug back and forth along
+ * their track the same way: { at: [col, row], to, length, speed }, `length`
+ * tiles long (default 3).
  */
 export function floatingPlatforms(def) {
   const shaft = (e, width, speed) => ({
@@ -194,7 +197,14 @@ export function floatingPlatforms(def) {
     speed: h.speed || HELPER_SPEED,
     helper: true,
   }));
-  return [...(def.islands || []), ...elevators, ...dumbwaiters, ...lifts, ...helpers];
+  const trains = (def.trains || []).map(t => ({
+    from: t.at,
+    to: [t.to, t.at[1]],
+    width: t.length || 3,
+    speed: t.speed || TRAIN_SPEED,
+    train: true,
+  }));
+  return [...(def.islands || []), ...elevators, ...dumbwaiters, ...lifts, ...helpers, ...trains];
 }
 
 /** The two ends of a floating island's path (top-left corners, in pixels). */
@@ -414,6 +424,7 @@ export class SkyStuff {
       dumbwaiter: !!def.dumbwaiter, // drawn as a dumbwaiter (see hauntedView.js)
       lift: !!def.lift, // drawn as a factory lift (see robotsView.js)
       helper: !!def.helper, // drawn as a robot helper (see robotsView.js)
+      train: !!def.train, // drawn as a toy train (see toysView.js)
       under,
       cells: [],
     };
@@ -500,7 +511,7 @@ export class SkyStuff {
         const i = blobs.findIndex(
           b =>
             b.state !== 'inMachine' &&
-            cloud.tiles.some(t => circleTouchesTile(b, BLOB_RADIUS + 4, t.col, t.row))
+            cloud.tiles.some(t => circleTouchesTile(b, (b.r || BLOB_RADIUS) + 4, t.col, t.row))
         );
         if (i >= 0) {
           this.wakeCloud(cloud);
