@@ -124,6 +124,46 @@ Climb like an inchworm!
   its own pan! It comes back up wearing a motorcycle helmet (and then a chest plate too); its pan
   heats up red hot sometimes (it glows orange first, so wait for it to cool), and at the end it
   drops fried eggs that sit on the ground for 15 seconds (don't touch!)
+- **The Pyramid:** deep inside an ancient pyramid, all sandstone blocks, carved hieroglyphs,
+  flickering torches and piles of gold. Mummies shuffle back and forth: if one grabs you it lifts
+  you up and THROWS you back the way you came (it never hurts), then stands there dizzy for a
+  moment, so sneak past then (or along the ceiling, out of its reach). Scarab beetles scuttle
+  about, but they never hurt and never chase you: they run away, and hide in a crack if they
+  can't run any farther. Quicksand is back. Rolling boulders rumble, then roll down the stairs and
+  corridors and smash at the bottom (they hurt, so climb between them). Holes in the walls are dart
+  traps: when you pass in front of one it clicks and glows red, then shoots a dart (ouch!). Sand
+  trickles from the ceiling as a warning, then pours down: it hurts and pushes you down. Pull a
+  lever or press a gold button and a secret door slides open in the wall. Polished gold walls are
+  too smooth to stick to, torch fire burns, and there's an underground oasis, sliding stone blocks
+  to ride and crumbling sandstone. In the last level **the pyramid falls down**: start at the top,
+  and get DOWN to the door at the bottom before the ceiling comes down on you!
+- **Dinosaur Valley:** a prehistoric valley with a smoking volcano in the background, giant ferns,
+  palm-like cycads and rocky cliffs. Sticky black tar pits trap you: stick to the tar and you're
+  held still for a moment, then you can only stretch a little way until you're out (it never
+  hurts). Geysers bubble and steam, then blast hot water straight up and launch you with it (they
+  never hurt either). Big stomping dinosaurs walk back and forth, stopping at each end: their feet
+  hurt if they step on you, so climb up out of the way and let them walk by underneath, and every
+  footstep shakes the screen. Friendly long-neck dinosaurs wade back and forth: ride on their backs!
+  Sit on a giant fern leaf and it bends down, then springs back and flings you. Lava from the
+  volcano, water, crumbling rock ledges and quicksand are here too, and the cliffs of shiny black
+  obsidian are too slippery to stick to. In the last level collect all the amber (with tiny bugs
+  inside) to open the door. A swinging vine (like the jungle's) hangs from a cliff in Neck and Neck.
+- **The Castle:** a big medieval stone castle with banners, flickering torches, stained glass
+  windows and a throne room (and no knights). Drawbridges go up and down over the moat on a timer
+  (cross while it's down; when its chains rattle it's about to swing UP, and that hurts if you're on
+  it or in the gateway), and some only move when you pull a lever. Moats are water. Touch a
+  catapult and it loads you into its bucket, then flings you across the room; other catapults
+  throw boulders instead (when one cranks back, a boulder is coming!). Heavy spiked portcullis gates
+  rattle as a warning, then SLAM down (go through while they're up), and big axes and spiky maces
+  swing back and forth from the ceiling (wait for one to swing away, then hurry under it).
+  Crumbling stones, harmless spikes, boxes and the haunted house's dumbwaiters are here too. The
+  boss is **the Dragon**: a big green dragon who flies back and forth high up in the throne room.
+  He's too high to reach, so use a catapult to fling yourself onto him: his body is solid and
+  sticky, so you can climb around on him while he flies. WHACK his soft yellow belly (drag an end
+  into it) and he shakes you off. First he breathes fire down on you (he takes a deep breath
+  first, so get out from under him), then he also roars and swoops down to eat you (move away from
+  the red target!), and at the end he wears a chest plate over his belly: eat it with your tongue,
+  then whack him. Beat him for the last crown jewel, which opens the door.
 
 Bosses only show up in worlds that are multiples of 3. Beating a boss gives the slime new
 abilities:
@@ -166,6 +206,15 @@ abilities:
   stay stuck if you're touching something sticky, otherwise you fall. You can still get hurt while
   you fly, and that stops the jet. It can't be used while you're in pieces or Mega Slime (and Mega
   Slime can't start while you're flying). (The rules live in `src/logic/slimeJet.js`.)
+- The Dragon gives you **Slime Armor** 🛡️: a shiny slimy shell you always start each level
+  wearing (no button to tap). It blocks one hit: whatever hurt you doesn't, the shell breaks off
+  and you blink for a moment while nothing can hurt you. Then it's gone until you lose a life (or
+  start the level again), when it comes back. Falling into water, lava or chocolate (or sinking in
+  quicksand) breaks it too, but pops you back out at the last safe spot you were sitting on.
+  Falling out of the world and chasers (floods, the snowball, the firewall, the teddy bear and the
+  falling ceiling) are too much for it. With Split, the armor takes the first hit and only the
+  next one splits you. Mega Slime doesn't need it (the shell waits for later), and Slime Jet keeps
+  flying when the armor blocks a hit. (The rules live in `src/logic/slimeArmor.js`.)
 
 ## Running it
 
@@ -411,6 +460,64 @@ must be empty: the door swings shut there for 3 seconds every 4; add `open`, `cl
 `boss: 'bombird'`, with `R` where it flies (its middle) and
 `arena: { from: [20, 1], to: [44, 14], drop: [32, 14] }`: it flies from side to side of the arena
 at the height of `R`, crashes onto the arena's floor, and drops you back at `drop` after each hit.
+
+Pyramid levels can have mummies with `mummies: [{ at: [7, 13], to: 15 }]` (they shuffle along the
+floor between `at` and column `to`, and need 2 empty cells of headroom; a mummy throws you back the
+way you came, or `toss: 'up-left'` and so on, like booster directions; every throw has to land you
+somewhere you stick), scarab beetles with `scarabs: [{ at: [3, 13], to: 6 }]` (on a floor), rolling
+boulders with `rollingBoulders: [{ path: [[46, 9], [38, 9], [38, 10], [21, 10]] }]` (it rolls
+through those cells, each in a straight line from the one before, sitting on the floor of each,
+and smashes at the end; a new one every 5 seconds, change that with `every`, or `offset` and
+`speed`), dart traps with `darts: [{ at: [30, 12], dir: 'right' }]` (a hole in the wall cell `at`
+shooting along the open cells in front of it, at most `range` tiles, 8 by default), sandfalls with
+`sandfalls: [{ at: [10, 14] }]` (pouring from the ceiling just above that cell down to the floor:
+off 3 seconds, trickling for the last 1 of those, then pouring for 2.5; add `on`, `off`, `offset`),
+secret doors with `secretDoors: [{ from: [7, 11], to: [7, 14], lever: [6, 4] }]` (walls, `#`, in the
+map, that slide open for good when you touch the `lever`, in an empty cell beside a wall, or a
+`button: [42, 9]` instead, in an empty cell on a floor) and sliding stone blocks with
+`stoneBlocks: [{ from: [22, 9], to: [18, 9] }]` (floating islands, 2 tiles wide unless you add
+`width`). The collapsing pyramid is an escape level's chaser:
+`chaser: { kind: 'collapse', delay: 4, speed: 16 }` (the ceiling comes down from the top of the
+level, `speed` pixels a second). In the pyramid, lava (`L`) is torch fire and water (`W`) is an
+oasis; if empty cells reach a corner of the map, they're the desert night outside the pyramid.
+
+Dinosaur Valley levels can have tar pits with `tarPits: [{ at: [9, 13], width: 8 }]` (filling empty
+cells, usually a dip in the ground, `width` wide and `depth` rows deep, 3 by 1 by default: the tar
+holds you still for 2 seconds, then you can only stretch half as far while you're in it), geysers
+with `geysers: [{ at: [19, 12] }]` (a hole in the ground at the bottom of an empty cell on a floor:
+it rests 3 seconds, bubbling for the last 1 of those, then blasts for 1.5 and launches you up; add
+`on`, `off`, `offset` or `speed`, and every blast has to land you somewhere you stick), stomping
+dinosaurs with `stompers: [{ at: [9, 12], to: 17 }]` (they walk along the floor between `at` and
+column `to`, need 3 empty cells of headroom and stop for a moment at each end; their feet hurt, so
+give the slime a ledge or log to wait on while one walks by underneath), long-neck dinosaurs with
+`longNecks: [{ at: [12, 11], to: 19 }]` (their back is a floating island 3 tiles wide, or `width`,
+in row 11 with its left end going between columns 12 and 19; their legs reach down 1 to 3 rows to
+the floor, or into water, and the cells under the back must be empty) and giant ferns with
+`ferns: [{ at: [38, 11], dir: 'up-right' }]` (a leaf 2 cells wide, or `width`, in empty cells on a
+stalk from the ground: it's a one-way platform that flings you `dir`, like booster directions,
+`'up'` by default; every fling has to land you somewhere you stick). In Dinosaur Valley, slippery
+walls (`I`) are obsidian, lava (`L`) comes from the volcano, and power cores (`P`) are amber.
+
+Castle levels can have drawbridges with `drawbridges: [{ at: [16, 10], length: 7, dir: 'left' }]`
+(hinged at cell `at` by the wall on the side away from `dir`: down, it's `length` cells of that
+row going `dir`, usually over a moat; up, it stands against the wall in the `length` cells of that
+column just above `at`, all empty cells in the map; on a timer it's down 4 seconds, rattling for
+the last 1, and up 3, change them with `down`, `up` and `offset`; with `lever: [25, 8]`, an empty
+cell beside a wall, it starts up and the lever sends it down or back up), catapults with
+`catapults: [{ at: [13, 11], dir: 'up-right', speed: 1400 }]` (on a floor; touch one and it flings
+you `dir`, like booster directions, at `speed`, 950 by default, and every fling has to land you
+somewhere you stick; add `boulder: true` and it throws a boulder that way every 4 seconds instead,
+or `every`, after cranking back for 1), portcullis gates with `portcullises: [{ at: [32, 10] }]`
+(hanging from the ceiling just above `at`, 2 cells tall or `height`, down to the floor: up 3.5
+seconds, rattling for the last 1, then it slams down and stays down 2.5; add `up`, `down`,
+`offset`) and swinging axes with `axes: [{ at: [9, 9], swing: 1.25, period: 4 }]` (hanging from the
+top of that empty cell, under the ceiling, on a pole 2.5 tiles long or `length`, swinging `swing`
+radians each way, 1 by default, there and back every `period` seconds, 3 by default; add
+`kind: 'mace'` for a spiky ball on a chain). Moats are just water (`W`), slippery walls (`I`) are
+polished marble, and power cores (`P`) are crown jewels. The Dragon is `boss: 'dragon'` with `R`
+where he starts (he flies from side to side of his `arena: { from: [21, 4], to: [48, 13] }` at
+that height, and its bottom row is his floor): put catapults in his arena that can land you on
+him, since nothing else can reach him.
 
 Every row of a map must be the same length. Then run `npm test`: the tests play every level
 automatically and tell you if the exit or any token can't be reached.

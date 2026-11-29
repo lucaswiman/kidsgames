@@ -657,6 +657,139 @@ export const sfx = {
     tone({ freq: 220, dur: 0.9, vol: 0.25, type: 'triangle' });
     tone({ freq: 330, dur: 0.7, vol: 0.12, type: 'sine' });
   },
+  // A mummy's spooky moan as it grabs you...
+  mummyMoan: () => {
+    tone({ freq: 150, to: 110, dur: 0.7, vol: 0.14, type: 'sawtooth' });
+    tone({ freq: 157, to: 115, dur: 0.7, vol: 0.08, type: 'sawtooth' });
+  },
+  // ...and WHOOSH, away you go.
+  mummyThrow: () => {
+    noise({ dur: 0.35, vol: 0.15, filter: 1500, to: 400 });
+    tone({ freq: 300, to: 700, dur: 0.25, vol: 0.1, type: 'triangle' });
+  },
+  // Tiny scuttling scarab feet.
+  scarabSkitter: () => {
+    for (let i = 0; i < 5; i++) {
+      noise({ dur: 0.02, vol: 0.06, filter: 4000, to: 3000, delay: i * 0.05 });
+    }
+  },
+  // Rumble rumble (a boulder about to roll, or the pyramid falling down).
+  boulderRumble: () => noise({ dur: 0.9, vol: 0.2, filter: 180, to: 80 }),
+  // A boulder rolling along...
+  boulderRoll: () => noise({ dur: 1.2, vol: 0.12, filter: 260, to: 140 }),
+  // ...and CRUNCH, smashing to bits.
+  boulderSmash: () => {
+    noise({ dur: 0.4, vol: 0.25, filter: 900, to: 150 });
+    tone({ freq: 90, to: 40, dur: 0.25, vol: 0.2, type: 'triangle' });
+  },
+  // Click! A dart trap about to shoot...
+  dartClick: () => tone({ freq: 1400, to: 1100, dur: 0.04, vol: 0.14, type: 'square' }),
+  // ...fwip!
+  dartWhoosh: () => noise({ dur: 0.15, vol: 0.12, filter: 3000, to: 1200 }),
+  // Sand trickling down from the ceiling...
+  sandTrickle: () => noise({ dur: 0.8, vol: 0.05, filter: 5000, to: 4000 }),
+  // ...and pouring.
+  sandPour: () => noise({ dur: 1.6, vol: 0.12, filter: 2200, to: 1200 }),
+  // A stone button pressed (or a lever pulled).
+  stoneClick: () => {
+    tone({ freq: 500, to: 300, dur: 0.08, vol: 0.18, type: 'square' });
+    tone({ freq: 220, dur: 0.12, vol: 0.12, type: 'triangle', delay: 0.08 });
+  },
+  // A secret door grinding open...
+  doorGrind: () => noise({ dur: 1.2, vol: 0.18, filter: 400, to: 250 }),
+  // ...THUD.
+  stoneThud: () => tone({ freq: 80, to: 45, dur: 0.3, vol: 0.3, type: 'triangle' }),
+  // Gloop! Stuck in sticky tar...
+  tarGloop: () => {
+    tone({ freq: 140, to: 70, dur: 0.35, vol: 0.25, type: 'sine' });
+    tone({ freq: 220, to: 120, dur: 0.2, vol: 0.12, type: 'triangle', delay: 0.12 });
+  },
+  // ...and a sticky shlurp as it lets go.
+  tarFree: () => tone({ freq: 120, to: 360, dur: 0.2, vol: 0.18, type: 'sine' }),
+  // A geyser bubbling, about to blow...
+  geyserBubble: () => {
+    for (let i = 0; i < 4; i++) {
+      tone({ freq: 180 + i * 40, to: 300, dur: 0.06, vol: 0.08, type: 'sine', delay: i * 0.18 });
+    }
+    noise({ dur: 0.8, vol: 0.06, filter: 600, to: 900 });
+  },
+  // ...WHOOSH!
+  geyserWhoosh: () => noise({ dur: 1.2, vol: 0.18, filter: 1200, to: 3500 }),
+  // A big fern leaf creaking as it bends...
+  fernCreak: () => tone({ freq: 300, to: 200, dur: 0.4, vol: 0.12, type: 'triangle' }),
+  // ...BOING!
+  fernBoing: () => {
+    tone({ freq: 200, to: 700, dur: 0.25, vol: 0.22, type: 'triangle' });
+    noise({ dur: 0.2, vol: 0.08, filter: 2500, to: 800 });
+  },
+  // THOOM! A big dinosaur footstep (`vol` gets quieter farther away).
+  dinoStep: (vol = 1) => {
+    tone({ freq: 70, to: 35, dur: 0.3, vol: 0.32 * vol, type: 'triangle' });
+    noise({ dur: 0.2, vol: 0.14 * vol, filter: 300, to: 80 });
+  },
+  // A catapult creaking as it loads you up...
+  catapultCreak: () => {
+    tone({ freq: 160, to: 120, dur: 0.3, vol: 0.14, type: 'sawtooth' });
+    tone({ freq: 220, to: 180, dur: 0.2, vol: 0.08, type: 'square', delay: 0.15 });
+  },
+  // ...THWACK! and away you go (or a boulder does).
+  catapultThwack: () => {
+    tone({ freq: 140, to: 60, dur: 0.15, vol: 0.3, type: 'triangle' });
+    noise({ dur: 0.5, vol: 0.14, filter: 2400, to: 700, delay: 0.03 });
+  },
+  // Chains rattling: a drawbridge is about to go up (or a portcullis to slam down).
+  chainRattle: () => {
+    for (let i = 0; i < 6; i++) {
+      tone({ freq: 900 + (i % 2) * 300, dur: 0.05, vol: 0.06, type: 'square', delay: i * 0.12 });
+    }
+  },
+  // A drawbridge swinging shut: CREAK... BOOM.
+  bridgeBoom: () => {
+    tone({ freq: 120, to: 90, dur: 0.4, vol: 0.12, type: 'sawtooth' });
+    tone({ freq: 70, to: 35, dur: 0.4, vol: 0.32, type: 'triangle', delay: 0.35 });
+  },
+  // A heavy iron gate: CLANG!
+  gateClang: () => {
+    tone({ freq: 520, to: 300, dur: 0.4, vol: 0.2, type: 'square' });
+    tone({ freq: 90, to: 50, dur: 0.3, vol: 0.3, type: 'triangle' });
+    noise({ dur: 0.15, vol: 0.12, filter: 3000, to: 1500 });
+  },
+  // A swinging axe going whoosh (`vol` gets quieter farther away).
+  axeWhoosh: (vol = 1) => noise({ dur: 0.3, vol: 0.12 * vol, filter: 1800, to: 600 }),
+  // Pulling a big iron lever.
+  leverClunk: () => {
+    tone({ freq: 200, to: 120, dur: 0.12, vol: 0.25, type: 'square' });
+    tone({ freq: 90, dur: 0.15, vol: 0.2, type: 'triangle', delay: 0.1 });
+  },
+  // The Dragon: a big ROAR...
+  dragonRoar: () => {
+    tone({ freq: 110, to: 60, dur: 0.9, vol: 0.3, type: 'sawtooth' });
+    tone({ freq: 165, to: 80, dur: 0.8, vol: 0.15, type: 'square', delay: 0.05 });
+    noise({ dur: 0.9, vol: 0.14, filter: 700, to: 200 });
+  },
+  // ...a deep breath in...
+  dragonInhale: () => noise({ dur: 0.9, vol: 0.12, filter: 400, to: 2000 }),
+  // ...and FWOOOSH!
+  dragonFire: () => {
+    noise({ dur: 1.2, vol: 0.22, filter: 1500, to: 500 });
+    tone({ freq: 80, to: 60, dur: 1, vol: 0.12, type: 'sawtooth' });
+  },
+  // CHOMP!
+  dragonChomp: () => {
+    tone({ freq: 160, to: 70, dur: 0.12, vol: 0.32, type: 'square' });
+    tone({ freq: 120, to: 60, dur: 0.12, vol: 0.28, type: 'square', delay: 0.14 });
+  },
+  // Slime Armor breaking off (it saved you!)...
+  armorBreak: () => {
+    tone({ freq: 1400, to: 600, dur: 0.25, vol: 0.18, type: 'triangle' });
+    tone({ freq: 1900, to: 900, dur: 0.2, vol: 0.12, type: 'sine', delay: 0.05 });
+    noise({ dur: 0.2, vol: 0.1, filter: 5000, to: 2500 });
+  },
+  // ...and coming back.
+  armorOn: () => {
+    tone({ freq: 600, to: 1200, dur: 0.25, vol: 0.14, type: 'sine' });
+    tone({ freq: 900, to: 1800, dur: 0.25, vol: 0.1, type: 'sine', delay: 0.12 });
+  },
   // Slime Jet: blast off!
   jetOn: () => {
     noise({ dur: 0.4, vol: 0.2, filter: 1200, to: 3000 });
@@ -808,6 +941,27 @@ const SONGS = {
     // A bleepy chiptune, like a video game running inside the computer.
     lead: [12, 19, 24, 19, 15, 19, 22, null, 12, 19, 24, 27, 26, 24, 22, 19],
     bass: [-12, -12, 0, -12, -16, -16, -4, -16, -14, -14, -2, -14, -9, -9, -7, -5],
+  },
+  dino: {
+    bpm: 112,
+    root: 60,
+    // A bouncy, stompy tune for a big valley full of dinosaurs.
+    lead: [0, null, 7, 9, 7, null, 4, 2, 0, null, 7, 9, 12, 9, 7, null],
+    bass: [-12, -12, null, -5, -10, -10, null, -3, -12, -12, null, -5, -7, null, -5, null],
+  },
+  castle: {
+    bpm: 104,
+    root: 62,
+    // A brave, marching tune for a big stone castle, with fanfare at the end.
+    lead: [0, null, 4, 7, 12, null, 11, 7, 9, null, 7, 4, 5, 7, 12, null],
+    bass: [-12, -12, -5, -5, -12, -12, -5, -5, -15, -15, -8, -8, -10, -10, -5, -5],
+  },
+  pyramid: {
+    bpm: 108,
+    root: 62,
+    // A mysterious desert tune, with the spicy notes of an old Egyptian scale.
+    lead: [0, 1, 4, 5, 7, 5, 4, null, 7, 8, 7, 5, 4, 1, 0, null],
+    bass: [-12, null, -12, -5, -11, null, -11, -5, -12, null, -12, -5, -8, null, -11, null],
   },
   kitchen: {
     bpm: 120,

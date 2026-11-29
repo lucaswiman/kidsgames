@@ -75,3 +75,8 @@ export function hasMegaSlime(progress) {
 export function hasSlimeJet(progress) {
   return !!progress.slimeJet || !!progress.best['18-4'];
 }
+
+/** Slime Armor is the reward for beating the Dragon. */
+export function hasSlimeArmor(progress) {
+  return !!progress.slimeArmor || !!progress.best['21-4'];
+}

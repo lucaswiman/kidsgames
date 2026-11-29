@@ -1,5 +1,6 @@
 import { GAME_HEIGHT, GAME_WIDTH, TILE } from '../logic/constants.js';
 import { isSolidKind, TileKind, tileAt } from '../logic/level.js';
+import { outsideCells } from '../logic/pyramid.js';
 
 export const THEMES = {
   lab: {
@@ -165,6 +166,39 @@ export const THEMES = {
     wallLight: 0xffb0a0,
     fluid: 0x2f8fff,
     fluidTop: 0x9fd2ff,
+    text: '#ffffff',
+  },
+  pyramid: {
+    skyTop: 0x24160c,
+    skyBottom: 0x5a3a1c,
+    grid: null,
+    wall: 0xd9b26a,
+    wallDark: 0x9a7434,
+    wallLight: 0xf2d79a,
+    fluid: 0x3aa8c8,
+    fluidTop: 0xbff0ff,
+    text: '#ffffff',
+  },
+  castle: {
+    skyTop: 0x1e2a5a,
+    skyBottom: 0x8a9ad0,
+    grid: null,
+    wall: 0x8a8a94,
+    wallDark: 0x5a5a66,
+    wallLight: 0xbcbcc8,
+    fluid: 0x2a6a8a,
+    fluidTop: 0x9ad0e0,
+    text: '#ffffff',
+  },
+  dino: {
+    skyTop: 0xe9805a,
+    skyBottom: 0xffd99a,
+    grid: null,
+    wall: 0xb07a4a,
+    wallDark: 0x7a4e2c,
+    wallLight: 0xd8a26a,
+    fluid: 0x2a9ad0,
+    fluidTop: 0xbfeeff,
     text: '#ffffff',
   },
   kitchen: {
@@ -344,6 +378,12 @@ export function drawBackdrop(scene, level, theme, themeName) {
     drawForestBackdrop(g, level);
   } else if (themeName === 'kitchen') {
     drawKitchenBackdrop(g, level);
+  } else if (themeName === 'pyramid') {
+    drawPyramidBackdrop(g, level);
+  } else if (themeName === 'dino') {
+    drawDinoBackdrop(g, level);
+  } else if (themeName === 'castle') {
+    drawCastleBackdrop(g, level);
   } else if (themeName === 'canyon') {
     // Far-away flat-topped mesas.
     g.fillStyle(0xb85a36, 0.35);
@@ -1220,6 +1260,553 @@ function drawKitchenShelf(g, level, col, row, x, y) {
   g.fillTriangle(x + 24, y + 14, x + 18, y + 22, x + 30, y + 22);
 }
 
+/**
+ * Simple hieroglyphs, as strokes in a 1 by 1 box (an eye, an ankh, a bird, a
+ * wavy line of water, a scarab, a reed and a little person).
+ */
+export const HIEROGLYPHS = [
+  {
+    lines: [
+      [0.1, 0.5, 0.5, 0.3, 0.9, 0.5, 0.5, 0.65, 0.1, 0.5],
+      [0.5, 0.65, 0.4, 0.95],
+    ],
+    dots: [[0.5, 0.48]],
+  },
+  {
+    lines: [
+      [0.5, 0.45, 0.5, 1],
+      [0.2, 0.55, 0.8, 0.55],
+    ],
+    rings: [[0.5, 0.25, 0.18]],
+  },
+  {
+    lines: [
+      [
+        0.2, 0.9, 0.35, 0.55, 0.3, 0.3, 0.45, 0.15, 0.6, 0.3, 0.75, 0.55, 0.95, 0.65, 0.7, 0.75,
+        0.35, 0.55,
+      ],
+    ],
+  },
+  {
+    lines: [
+      [0, 0.4, 0.2, 0.25, 0.4, 0.4, 0.6, 0.25, 0.8, 0.4, 1, 0.25],
+      [0, 0.75, 0.2, 0.6, 0.4, 0.75, 0.6, 0.6, 0.8, 0.75, 1, 0.6],
+    ],
+  },
+  {
+    lines: [
+      [0.2, 0.2, 0.35, 0.4],
+      [0.8, 0.2, 0.65, 0.4],
+      [0.15, 0.6, 0.85, 0.6],
+    ],
+    rings: [[0.5, 0.6, 0.25]],
+  },
+  {
+    lines: [
+      [0.5, 1, 0.5, 0.2, 0.7, 0.05],
+      [0.5, 0.4, 0.75, 0.3],
+      [0.5, 0.6, 0.25, 0.5],
+    ],
+  },
+  {
+    lines: [
+      [0.5, 0.35, 0.5, 0.7, 0.3, 1],
+      [0.5, 0.7, 0.7, 1],
+      [0.2, 0.5, 0.8, 0.45],
+    ],
+    rings: [[0.5, 0.2, 0.12]],
+  },
+];
+
+/** Carve a hieroglyph `k` (from HIEROGLYPHS) into a box of `size` at (x, y). */
+export function drawHieroglyph(g, k, x, y, size, color, alpha = 1, width = 3) {
+  const glyph = HIEROGLYPHS[k % HIEROGLYPHS.length];
+  g.lineStyle(width, color, alpha);
+  for (const line of glyph.lines) {
+    for (let i = 2; i < line.length; i += 2) {
+      g.lineBetween(
+        x + line[i - 2] * size,
+        y + line[i - 1] * size,
+        x + line[i] * size,
+        y + line[i + 1] * size
+      );
+    }
+  }
+  for (const [cx, cy, r] of glyph.rings || []) {
+    g.strokeCircle(x + cx * size, y + cy * size, r * size);
+  }
+  g.fillStyle(color, alpha);
+  for (const [cx, cy] of glyph.dots || []) {
+    g.fillCircle(x + cx * size, y + cy * size, width);
+  }
+}
+
+/**
+ * Deep inside the pyramid: the far wall of the great chamber, made of huge
+ * dim sandstone blocks, with bands of carved hieroglyphs, painted columns
+ * with lotus tops, and piles of gold glinting along the bottom.
+ */
+function drawPyramidBackdrop(g, level) {
+  const w = level.pixelWidth;
+  const h = level.pixelHeight;
+  const bw = TILE * 2;
+  const bh = TILE;
+  for (let y = 0, r = 0; y < h; y += bh, r++) {
+    for (let x = r % 2 ? -bw / 2 : 0; x < w; x += bw) {
+      g.fillStyle(hash(x, y) > 0.5 ? 0x6a4824 : 0x62421f, 1);
+      g.fillRect(x + 2, y + 2, bw - 4, bh - 4);
+    }
+  }
+  // Bands of hieroglyphs.
+  for (let y = TILE * 3; y < h - TILE; y += TILE * 6) {
+    g.fillStyle(0x7a5630, 0.9);
+    g.fillRect(0, y, w, TILE * 1.4);
+    g.lineStyle(3, 0xb8862e, 0.6);
+    g.lineBetween(0, y, w, y);
+    g.lineBetween(0, y + TILE * 1.4, w, y + TILE * 1.4);
+    for (let x = 12, k = 0; x < w; x += 44, k++) {
+      drawHieroglyph(g, k + Math.floor(y / TILE), x, y + 14, 34, 0x3a2410, 0.75, 3);
+    }
+  }
+  // Painted columns.
+  for (let x = TILE * 4; x < w; x += TILE * 11) {
+    g.fillStyle(0x8a6234, 0.8);
+    g.fillRect(x, 0, TILE * 0.9, h);
+    g.fillStyle(0x2a8a8a, 0.55);
+    for (let y = 30; y < h; y += 90) {
+      g.fillRect(x, y, TILE * 0.9, 10);
+    }
+    g.fillStyle(0xc83a2a, 0.5);
+    for (let y = 45; y < h; y += 90) {
+      g.fillRect(x, y, TILE * 0.9, 6);
+    }
+  }
+  // Piles of gold.
+  for (let x = TILE * 2; x < w; x += TILE * 9) {
+    const px = x + hash(x, 9) * TILE * 3;
+    g.fillStyle(0xc89a2a, 0.75);
+    g.fillEllipse(px, h - 4, TILE * 2.4, TILE * 1.2);
+    g.fillStyle(0xffd860, 0.8);
+    for (let i = 0; i < 6; i++) {
+      g.fillCircle(px - 30 + hash(px, i) * 60, h - 14 - hash(i, px) * 16, 5);
+    }
+  }
+  // Outside the pyramid (when the whole pyramid fits in the map): the desert
+  // at night, with stars and the moon.
+  for (const key of outsideCells(level)) {
+    const [col, row] = key.split(',').map(Number);
+    const x = col * TILE;
+    const y = row * TILE;
+    const k = row / level.height;
+    const shade = (from, to) => Math.round(from + k * to);
+    g.fillStyle((shade(20, 40) << 16) | (shade(24, 30) << 8) | shade(60, 50), 1);
+    g.fillRect(x, y, TILE, TILE);
+    if (hash(col, row) > 0.7) {
+      g.fillStyle(0xffffff, 0.5 + hash(row, col) * 0.5);
+      g.fillCircle(x + hash(col + 1, row) * TILE, y + hash(col, row + 1) * TILE, 1.5);
+    }
+  }
+}
+
+/**
+ * Pyramid walls: big sandstone blocks laid like bricks, with dark cracks
+ * between them, and here and there a carved hieroglyph.
+ */
+export function drawSandstone(g, level, col, row, x, y) {
+  g.fillStyle(0xd9b26a, 1);
+  g.fillRect(x, y, TILE, TILE);
+  g.fillStyle(0xe6c27c, 1);
+  g.fillRect(x, y, TILE, 6);
+  g.lineStyle(2, 0x9a7434, 0.9);
+  g.lineBetween(x, y + TILE - 1, x + TILE, y + TILE - 1);
+  // Blocks are 2 tiles wide, and every other row is shifted along by one.
+  if ((col + row) % 2 === 0) {
+    g.lineBetween(x + 1, y, x + 1, y + TILE);
+  }
+  g.fillStyle(0xb8904e, 0.6);
+  g.fillCircle(x + 8 + hash(col, row) * 32, y + 14 + hash(row, col) * 26, 2);
+  if (hash(col + 3, row + 7) > 0.88) {
+    drawHieroglyph(g, Math.floor(hash(col, row + 1) * 7), x + 9, y + 9, 30, 0x8a6430, 0.9, 2.5);
+  }
+}
+
+/**
+ * In the pyramid, slippery walls are polished, gilded stone: too smooth to
+ * stick to, with a golden shine.
+ */
+function drawPolishedStone(g, level, col, row, x, y) {
+  g.fillStyle(0xe8c25a, 1);
+  g.fillRect(x, y, TILE, TILE);
+  g.fillStyle(0xfff0b0, 0.9);
+  g.fillRect(x, y, TILE, 4);
+  g.lineStyle(3, 0xffffff, 0.75);
+  g.lineBetween(x + 8, y + TILE - 8, x + 24, y + 8);
+  g.lineStyle(2, 0xb08a2a, 1);
+  g.strokeRect(x + 1, y + 1, TILE - 2, TILE - 2);
+}
+
+/**
+ * A giant fern (or a palm-like cycad, if `cycad`) standing with its foot at
+ * (x, y), `h` tall, in one colour (for the far-away backdrop).
+ */
+function drawPlantSilhouette(g, x, y, h, color, alpha, cycad) {
+  g.fillStyle(color, alpha);
+  if (cycad) {
+    // A stubby, scaly trunk with a crown of long stiff leaves.
+    g.fillRect(x - 7, y - h * 0.55, 14, h * 0.55);
+    for (let i = 0; i < 7; i++) {
+      const a = Math.PI * (1.08 + (i / 6) * 0.84);
+      const len = h * 0.5;
+      g.lineStyle(5, color, alpha);
+      g.lineBetween(x, y - h * 0.55, x + Math.cos(a) * len, y - h * 0.55 + Math.sin(a) * len * 0.8);
+    }
+    return;
+  }
+  // Big curving fronds from the ground, each with little leaflets.
+  for (let i = 0; i < 5; i++) {
+    const a = Math.PI * (1.15 + (i / 4) * 0.7);
+    const tip = { x: x + Math.cos(a) * h, y: y + Math.sin(a) * h };
+    g.lineStyle(4, color, alpha);
+    g.lineBetween(x, y, tip.x, tip.y);
+    for (let k = 1; k < 6; k++) {
+      const px = x + (tip.x - x) * (k / 6);
+      const py = y + (tip.y - y) * (k / 6);
+      g.fillEllipse(px, py - 6, 9, 16);
+    }
+  }
+}
+
+/**
+ * Dinosaur Valley's sky: a smoking volcano far away (with a little lava
+ * running down it), hazy purple mountains, and giant ferns and palm-like
+ * cycads along the bottom.
+ */
+function drawDinoBackdrop(g, level) {
+  const w = level.pixelWidth;
+  const h = level.pixelHeight;
+  // Hazy far-away mountains.
+  g.fillStyle(0xb06a6a, 0.35);
+  for (let x = -200; x < w + 200; x += 300) {
+    const mh = 140 + hash(x, 11) * 120;
+    g.fillTriangle(x, h, x + 200, h - mh, x + 400, h);
+  }
+  // The volcano, smoking away (one for every few screens).
+  for (let vx = Math.min(w * 0.55, 700); vx < w + 200; vx += 2000) {
+    const top = h - Math.min(h * 0.8, 520);
+    g.fillStyle(0x6a3a3a, 0.85);
+    g.fillTriangle(vx - 360, h, vx - 60, top, vx + 60, top);
+    g.fillTriangle(vx + 360, h, vx - 60, top, vx + 60, top);
+    g.fillRect(vx - 60, top, 120, 4);
+    g.fillTriangle(vx - 360, h, vx + 360, h, vx, top + 4);
+    // Glowing lava at the top, trickling down the side.
+    g.fillStyle(0xff7a20, 0.9);
+    g.fillEllipse(vx, top + 2, 110, 14);
+    g.lineStyle(6, 0xff8a30, 0.8);
+    g.lineBetween(vx - 20, top + 4, vx - 60, top + 90);
+    g.lineBetween(vx - 60, top + 90, vx - 50, top + 150);
+    g.lineBetween(vx + 25, top + 4, vx + 80, top + 120);
+    // Big puffs of smoke.
+    for (let i = 0; i < 6; i++) {
+      g.fillStyle(0x5a4a50, 0.35 - i * 0.04);
+      g.fillCircle(vx - 10 + i * 34 + hash(i, vx) * 20, top - 30 - i * 42, 34 + i * 9);
+    }
+  }
+  // Giant ferns and cycads.
+  for (let x = 40; x < w; x += 170) {
+    const ph = 110 + hash(x, 5) * 90;
+    drawPlantSilhouette(g, x + hash(x, 7) * 60, h, ph, 0x3e6a38, 0.45, hash(x, 9) > 0.55);
+  }
+}
+
+/**
+ * Dinosaur Valley's rocky cliffs: layers of reddish-brown rock, with green
+ * moss and little ferns growing on top.
+ */
+function drawCliffRock(g, level, col, row, x, y, openUp) {
+  // Bands of rock, darker and lighter.
+  const band = (row + Math.floor(hash(col >> 2, 3) * 2)) % 3;
+  g.fillStyle([0xb07a4a, 0xa06a40, 0xbe8a56][band], 1);
+  g.fillRect(x, y, TILE, TILE);
+  g.lineStyle(2, 0x7a4e2c, 0.5);
+  g.lineBetween(x, y + 16 + band * 6, x + TILE, y + 18 + band * 6);
+  if (hash(col, row) > 0.65) {
+    g.fillStyle(0x7a4e2c, 0.6);
+    g.fillEllipse(x + 10 + hash(row, col) * 28, y + 30 + hash(col + 2, row) * 10, 12, 6);
+  }
+  if (openUp) {
+    // Moss on top, with a little fern now and then.
+    g.fillStyle(0x4a9a3a, 1);
+    g.fillRect(x, y, TILE, 8);
+    g.fillStyle(0x6cc04a, 1);
+    g.fillRect(x, y, TILE, 3);
+    if (hash(col + 7, row) > 0.6) {
+      g.lineStyle(2, 0x3a7a2e, 1);
+      const fx = x + 8 + hash(col, row + 7) * 30;
+      for (let i = -1; i <= 1; i++) {
+        g.lineBetween(fx, y + 2, fx + i * 8, y - 9);
+      }
+    }
+  }
+}
+
+/** Slippery walls in Dinosaur Valley are shiny black obsidian (volcanic glass). */
+function drawObsidian(g, level, col, row, x, y) {
+  g.fillStyle(0x1e1a26, 1);
+  g.fillRect(x, y, TILE, TILE);
+  g.fillStyle(0x3a3048, 1);
+  g.fillTriangle(x, y, x + TILE, y, x + TILE * (0.3 + hash(col, row) * 0.4), y + TILE * 0.6);
+  g.lineStyle(3, 0xc8b8ff, 0.55);
+  g.lineBetween(x + 8, y + TILE - 10, x + 22, y + 10);
+  g.lineStyle(1, 0x5a4a70, 1);
+  g.strokeRect(x + 0.5, y + 0.5, TILE - 1, TILE - 1);
+}
+
+/** One-way platforms in Dinosaur Valley are mossy fallen logs. */
+function drawMossyLog(g, level, col, row, x, y) {
+  g.fillStyle(0x6e4a2c, 1);
+  g.fillRect(x, y + 1, TILE, 12);
+  g.fillStyle(0x9c7048, 1);
+  g.fillRect(x, y + 3, TILE, 3);
+  g.fillStyle(0x5aa83e, 1);
+  g.fillEllipse(x + 12 + hash(col, row) * 24, y + 2, 18, 6);
+  const end = c => tileAt(level, c, row) !== TileKind.PLATFORM;
+  if (end(col - 1)) {
+    g.fillStyle(0xc89a68, 1);
+    g.fillEllipse(x + 3, y + 7, 8, 13);
+  }
+  if (end(col + 1)) {
+    g.fillStyle(0xc89a68, 1);
+    g.fillEllipse(x + TILE - 3, y + 7, 8, 13);
+  }
+}
+
+/** Is a castle level indoors (its whole top row is wall)? Otherwise it's outside, under the sky. */
+export function castleIndoors(level) {
+  return level.def.map[0].split('').every(ch => ch === '#' || ch === 'I');
+}
+
+/** A banner (or tapestry) hanging from (x, y): a coloured cloth with a gold emblem. */
+function drawBanner(g, x, y, w, h, color, alpha, k) {
+  g.fillStyle(0x6a4a24, alpha);
+  g.fillRect(x - w / 2 - 6, y - 4, w + 12, 6);
+  g.fillStyle(color, alpha);
+  g.fillPoints(
+    [
+      { x: x - w / 2, y },
+      { x: x + w / 2, y },
+      { x: x + w / 2, y: y + h },
+      { x, y: y + h - 18 },
+      { x: x - w / 2, y: y + h },
+    ],
+    true
+  );
+  g.lineStyle(3, 0xffcc33, alpha);
+  g.lineBetween(x - w / 2 + 4, y + 4, x - w / 2 + 4, y + h - 6);
+  g.lineBetween(x + w / 2 - 4, y + 4, x + w / 2 - 4, y + h - 6);
+  // The emblem: a crown, a star or a little dragon-ish swirl.
+  g.fillStyle(0xffcc33, alpha);
+  const cy = y + h * 0.4;
+  if (k % 3 === 0) {
+    g.fillRect(x - 12, cy, 24, 8);
+    g.fillTriangle(x - 12, cy, x - 12, cy - 12, x - 4, cy);
+    g.fillTriangle(x - 5, cy, x, cy - 14, x + 5, cy);
+    g.fillTriangle(x + 4, cy, x + 12, cy - 12, x + 12, cy);
+  } else if (k % 3 === 1) {
+    for (let i = 0; i < 5; i++) {
+      const a = -Math.PI / 2 + (i / 5) * Math.PI * 2;
+      g.fillTriangle(
+        x,
+        cy,
+        x + Math.cos(a) * 14,
+        cy + Math.sin(a) * 14,
+        x + Math.cos(a + 0.6) * 6,
+        cy + Math.sin(a + 0.6) * 6
+      );
+      g.fillTriangle(
+        x,
+        cy,
+        x + Math.cos(a) * 14,
+        cy + Math.sin(a) * 14,
+        x + Math.cos(a - 0.6) * 6,
+        cy + Math.sin(a - 0.6) * 6
+      );
+    }
+  } else {
+    g.fillCircle(x, cy, 9);
+    g.fillStyle(color, alpha);
+    g.fillCircle(x + 3, cy - 2, 5);
+  }
+}
+
+/**
+ * The Castle's backdrop. Outside: an evening sky with hills and the towers of
+ * the castle far away, flags flying. Inside: big grey stone blocks, tall
+ * arched windows, and banners hanging on the walls; the Dragon's throne room
+ * has a golden throne (and a pile of his treasure) at the back.
+ */
+function drawCastleBackdrop(g, level) {
+  const w = level.pixelWidth;
+  const h = level.pixelHeight;
+  const flags = [0xc83030, 0x3050c0, 0xe0b030];
+  if (!castleIndoors(level)) {
+    // A rising moon, rolling hills and far-away towers.
+    g.fillStyle(0xfff4d0, 0.85);
+    g.fillCircle(w * 0.8, 90, 36);
+    g.fillStyle(0x4a6a8a, 0.5);
+    for (let x = -200; x < w + 200; x += 260) {
+      g.fillEllipse(x + 130, h - 30, 420, 160 + hash(x, 3) * 80);
+    }
+    for (let x = 120, k = 0; x < w; x += 420, k++) {
+      const th = 200 + hash(x, 4) * 120;
+      const tw = 60 + hash(x, 5) * 30;
+      g.fillStyle(0x5a6488, 0.7);
+      g.fillRect(x - tw / 2, h - th, tw, th);
+      for (let i = 0; i < 4; i++) {
+        g.fillRect(x - tw / 2 + i * (tw / 3.5), h - th - 14, tw / 7, 14);
+      }
+      // A pointy roof and a flag.
+      g.fillStyle(0x3a4468, 0.75);
+      g.fillTriangle(x - tw / 2 - 8, h - th - 14, x + tw / 2 + 8, h - th - 14, x, h - th - 80);
+      g.lineStyle(2, 0x2a2a3a, 0.8);
+      g.lineBetween(x, h - th - 80, x, h - th - 110);
+      g.fillStyle(flags[k % 3], 0.8);
+      g.fillTriangle(x, h - th - 110, x + 26, h - th - 102, x, h - th - 94);
+      // Little lit windows.
+      g.fillStyle(0xffd070, 0.6);
+      g.fillRect(x - 5, h - th + 40, 10, 16);
+      g.fillRect(x - 5, h - th + 100, 10, 16);
+    }
+    return;
+  }
+  // Big stone blocks.
+  const bw = TILE * 2;
+  const bh = TILE;
+  for (let y = 0, r = 0; y < h; y += bh, r++) {
+    for (let x = r % 2 ? -bw / 2 : 0; x < w; x += bw) {
+      g.fillStyle(hash(x, y) > 0.5 ? 0x45465a : 0x404154, 1);
+      g.fillRect(x + 2, y + 2, bw - 4, bh - 4);
+    }
+  }
+  // Tall arched windows, moonlight streaming in.
+  for (let x = TILE * 6, k = 0; x < w; x += TILE * 13, k++) {
+    const top = TILE * 2.5;
+    const wh = Math.min(TILE * 4, h - top - TILE * 3);
+    g.fillStyle(0x1a2050, 1);
+    g.fillRect(x - 28, top, 56, wh);
+    g.fillCircle(x, top, 28);
+    // Stained glass.
+    const glass = [0xc83030, 0x3050c0, 0xe0b030, 0x30a050];
+    for (let i = 0; i < 4; i++) {
+      g.fillStyle(glass[(i + k) % 4], 0.55);
+      g.fillRect(x - 24 + (i % 2) * 24, top + Math.floor(i / 2) * (wh / 2), 24, wh / 2 - 2);
+    }
+    g.lineStyle(4, 0x2a2a34, 1);
+    g.lineBetween(x, top - 28, x, top + wh);
+    g.lineBetween(x - 28, top + wh / 2, x + 28, top + wh / 2);
+    g.fillStyle(0xd0e0ff, 0.06);
+    g.fillTriangle(x - 28, top + wh, x + 28, top + wh, x + 90, h);
+    g.fillTriangle(x - 28, top + wh, x + 90, h, x + 10, h);
+  }
+  // Banners on the walls.
+  for (let x = TILE * 2.5, k = 0; x < w; x += TILE * 6.5, k++) {
+    // (Not in front of a window.)
+    const fromWindow = (((x - TILE * 6) % (TILE * 13)) + TILE * 13) % (TILE * 13);
+    if (fromWindow < TILE * 2 || fromWindow > TILE * 11) {
+      continue;
+    }
+    drawBanner(g, x, TILE * 1.6, 40, TILE * 3, flags[k % 3], 0.85, k);
+  }
+  // The Dragon's throne room: his throne, and the treasure he's been hoarding.
+  if (level.def.boss === 'dragon' && level.def.arena) {
+    const [c0, c1] = [level.def.arena.from[0], level.def.arena.to[0]].sort((a, b) => a - b);
+    const floor = (Math.max(level.def.arena.from[1], level.def.arena.to[1]) + 1) * TILE;
+    const cx = ((c0 + c1 + 1) / 2) * TILE;
+    g.fillStyle(0x8a1a2a, 0.9);
+    g.fillRect(cx - 90, floor - 6, 180, 6);
+    g.fillStyle(0xc89a2a, 1);
+    g.fillRect(cx - 40, floor - 150, 80, 150);
+    g.fillStyle(0xe8c050, 1);
+    g.fillRect(cx - 32, floor - 140, 64, 70);
+    g.fillStyle(0xa01a2a, 1);
+    g.fillRect(cx - 26, floor - 132, 52, 60);
+    g.fillStyle(0xc89a2a, 1);
+    g.fillRect(cx - 50, floor - 70, 100, 22);
+    g.fillTriangle(cx - 40, floor - 150, cx - 20, floor - 150, cx - 30, floor - 175);
+    g.fillTriangle(cx + 20, floor - 150, cx + 40, floor - 150, cx + 30, floor - 175);
+    g.fillTriangle(cx - 10, floor - 150, cx + 10, floor - 150, cx, floor - 185);
+    for (const side of [-1, 1]) {
+      const px = cx + side * TILE * 6;
+      g.fillStyle(0xc89a2a, 0.85);
+      g.fillEllipse(px, floor - 4, TILE * 3, TILE * 1.3);
+      g.fillStyle(0xffd860, 0.9);
+      for (let i = 0; i < 7; i++) {
+        g.fillCircle(px - 40 + i * 13, floor - 12 - hash(i, side + 5) * 16, 6);
+      }
+    }
+  }
+}
+
+/**
+ * The Castle's walls: big grey stone bricks with mortar between them (and a
+ * mossy top, outside under the sky).
+ */
+function drawCastleStone(g, level, col, row, x, y, openUp) {
+  g.fillStyle(0x6a6a74, 1);
+  g.fillRect(x, y, TILE, TILE);
+  const shade = [0x8a8a94, 0x82828e, 0x92929c];
+  for (let r = 0; r < 2; r++) {
+    const offset = (row * 2 + r) % 2 ? TILE / 2 : 0;
+    for (let k = -1; k < 2; k++) {
+      const bx = x + offset + k * (TILE / 1);
+      const left = Math.max(x, bx + 2);
+      const right = Math.min(x + TILE, bx + TILE - 2);
+      if (right <= left) {
+        continue;
+      }
+      g.fillStyle(shade[Math.floor(hash(col * 3 + k, row * 2 + r) * 3)], 1);
+      g.fillRect(left, y + r * 24 + 2, right - left, 20);
+    }
+  }
+  if (hash(col + 3, row) > 0.8) {
+    g.lineStyle(2, 0x55555f, 0.8);
+    g.lineBetween(x + 10, y + 6, x + 18, y + 16);
+    g.lineBetween(x + 18, y + 16, x + 14, y + 22);
+  }
+  if (openUp) {
+    g.fillStyle(0xa8a8b4, 1);
+    g.fillRect(x, y, TILE, 5);
+    if (!castleIndoors(level) && hash(col, row + 9) > 0.55) {
+      g.fillStyle(0x4a8a3a, 0.9);
+      g.fillEllipse(x + 10 + hash(col, row) * 28, y + 3, 16, 6);
+    }
+  }
+}
+
+/** Slippery walls in the castle are polished marble. */
+function drawMarble(g, level, col, row, x, y) {
+  g.fillStyle(0xe8e2ea, 1);
+  g.fillRect(x, y, TILE, TILE);
+  g.lineStyle(2, 0xb0a8c0, 0.8);
+  const a = hash(col, row);
+  g.lineBetween(x, y + 10 + a * 20, x + TILE * 0.6, y + 4 + a * 30);
+  g.lineBetween(x + TILE * 0.6, y + 4 + a * 30, x + TILE, y + 20 + a * 20);
+  g.lineStyle(3, 0xffffff, 0.8);
+  g.lineBetween(x + 8, y + TILE - 12, x + 20, y + 8);
+  g.lineStyle(1, 0xa098b0, 1);
+  g.strokeRect(x + 0.5, y + 0.5, TILE - 1, TILE - 1);
+}
+
+/** One-way platforms in the castle are wooden beams. */
+function drawBeam(g, level, col, row, x, y) {
+  g.fillStyle(0x7a4e26, 1);
+  g.fillRect(x, y + 1, TILE, 13);
+  g.fillStyle(0xa87040, 1);
+  g.fillRect(x, y + 2, TILE, 3);
+  g.fillStyle(0x4a4e58, 1);
+  g.fillCircle(x + 8, y + 8, 2.5);
+  g.fillCircle(x + TILE - 8, y + 8, 2.5);
+}
+
 /** A few letters for giant alphabet blocks, as strokes in a 1 by 1 box. */
 const TOY_LETTERS = {
   A: [
@@ -1352,7 +1939,15 @@ function drawToyBlockLetters(g, level) {
 
 function isOpen(level, col, row) {
   const k = tileAt(level, col, row);
-  return k !== TileKind.WALL && k !== TileKind.ICE && k !== TileKind.EMITTER;
+  // (A pyramid's secret door looks just like the wall around it, and the
+  // ground under a tar pit has no grass on top.)
+  return (
+    k !== TileKind.WALL &&
+    k !== TileKind.ICE &&
+    k !== TileKind.EMITTER &&
+    k !== TileKind.SECRET_DOOR &&
+    k !== TileKind.TAR
+  );
 }
 
 /** Walls, ice, spikes and laser emitters. Drawn once. */
@@ -1391,6 +1986,12 @@ export function drawTiles(scene, level, theme, themeName) {
           drawBirch(g, level, col, row, x, y);
         } else if (themeName === 'kitchen') {
           drawSteel(g, level, col, row, x, y);
+        } else if (themeName === 'pyramid') {
+          drawPolishedStone(g, level, col, row, x, y);
+        } else if (themeName === 'dino') {
+          drawObsidian(g, level, col, row, x, y);
+        } else if (themeName === 'castle') {
+          drawMarble(g, level, col, row, x, y);
         } else if (themeName === 'computer') {
           // Slippery glass, like a screen.
           g.fillStyle(0x0a2a4a, 0.45);
@@ -1405,6 +2006,10 @@ export function drawTiles(scene, level, theme, themeName) {
           drawBranch(g, level, col, row, x, y);
         } else if (themeName === 'kitchen') {
           drawKitchenShelf(g, level, col, row, x, y);
+        } else if (themeName === 'dino') {
+          drawMossyLog(g, level, col, row, x, y);
+        } else if (themeName === 'castle') {
+          drawBeam(g, level, col, row, x, y);
         } else {
           drawPlatform(g, x, y);
         }
@@ -1649,6 +2254,12 @@ function drawWall(g, level, theme, themeName, col, row, x, y) {
     drawToyWall(g, level, col, row, x, y);
   } else if (themeName === 'kitchen') {
     drawKitchenWall(g, level, col, row, x, y, openUp);
+  } else if (themeName === 'pyramid') {
+    drawSandstone(g, level, col, row, x, y);
+  } else if (themeName === 'dino') {
+    drawCliffRock(g, level, col, row, x, y, openUp);
+  } else if (themeName === 'castle') {
+    drawCastleStone(g, level, col, row, x, y, openUp);
   } else if (themeName === 'forest') {
     // Rich brown earth with pebbles and roots, and grass and little flowers on top.
     if (hash(col, row) > 0.6) {

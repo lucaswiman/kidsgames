@@ -77,6 +77,24 @@ import {
   simulateToaster,
   TOASTER_ENTER,
 } from './kitchen.js';
+import { secretDoors, setSecretDoor, SWITCH_TOUCH } from './pyramid.js';
+import {
+  dinoFerns,
+  dinoGeysers,
+  GEYSER_ENTER,
+  onFernLeaf,
+  simulateFern,
+  simulateGeyser,
+  TAR_REACH,
+  touchingTar,
+} from './dino.js';
+import {
+  CATAPULT_ENTER,
+  castleCatapults,
+  castleDrawbridges,
+  setDrawbridge,
+  simulateCatapult,
+} from './castle.js';
 
 const CANNON_ANGLES = 72;
 
@@ -143,8 +161,27 @@ const CANNON_ANGLES = 72;
  * count as open (they wait for you to get out of the way, and you can wait
  * for them). A sink counts as full (it fills up whenever its faucet pours),
  * and the faucet's stream is on a timer, so it's ignored. Fridge shelves are
- * ice walls. Boss fights, Mega Slime and Slime Jet are never needed to reach
- * anything.
+ * ice walls. In the pyramid, a secret door is a wall until you can touch its
+ * button or lever; then it's open for good. Mummies only throw you somewhere
+ * you stick (a setback), and boulders, dart traps and sandfalls are on timers
+ * (or only set you back), so they're all ignored, like scarabs (they never
+ * hurt). Sliding stone blocks are floating islands, quicksand is quicksand,
+ * and the collapsing ceiling is a chaser. In Dinosaur Valley, geysers work
+ * like rocket boosters (wait by one and it blasts you up), giant ferns fling
+ * you as soon as you're on a leaf (so from a leaf that's the only way to go),
+ * long-neck dinosaurs are floating islands, and tar is a normal sticky spot
+ * that, like quicksand, cuts how far you can stretch (it only holds you still
+ * for a moment). Stomping dinosaurs are on timers (they stop at each end of
+ * their walk), so they're ignored. In the castle, catapults that fling you
+ * work like rocket boosters (catapults that throw boulders are on timers, so
+ * they're ignored), a drawbridge on a timer counts as down (you can wait for
+ * it to come down, and to get off it before it swings up), and one worked by
+ * a lever is up until you can touch its lever; then it's down for good (you
+ * never have to pull the lever again). Portcullis gates count as open (you
+ * can wait for them), swinging axes and maces are ignored (you can wait for
+ * them to swing past), moats are just water, and dumbwaiters are elevators.
+ * Boss fights, Mega Slime, Slime Jet and Slime Armor are never needed to
+ * reach anything.
  */
 
 const DIRECTIONS = 32;
@@ -192,9 +229,14 @@ function explore(level, seeds = null) {
       queue.push(spot);
     }
   };
-  // Stuck in quicksand, you can't stretch as far.
-  const reachFrom = a =>
-    touchingQuicksand(level, a) ? MAX_STRETCH * QUICKSAND_REACH : MAX_STRETCH;
+  // Stuck in quicksand (or tar), you can't stretch as far.
+  const tarry = level.tarPits !== undefined && level.tarPits.length > 0;
+  const reachFrom = a => {
+    if (touchingQuicksand(level, a)) {
+      return MAX_STRETCH * QUICKSAND_REACH;
+    }
+    return tarry && touchingTar(level, a) ? MAX_STRETCH * TAR_REACH : MAX_STRETCH;
+  };
   // Can the slime, stuck at `a`, stretch an end to touch point `q`?
   const canStretchTo = (a, q, radius) => {
     const reach = reachFrom(a);
@@ -238,6 +280,12 @@ function explore(level, seeds = null) {
     const top = { x: v.x, y: v.row * TILE - END_RADIUS - 1 };
     hammocks.push({ ...top, landing: simulateVent(level, top) });
   }
+  // Giant ferns: land on a leaf and it flings you off (and that's all you can
+  // do from there).
+  const fernLeaves = upsideDown
+    ? []
+    : dinoFerns(level.def).map(f => ({ ...f, landing: simulateFern(level, f) }));
+  const onLeaf = p => fernLeaves.find(f => onFernLeaf(f, p));
   // Sit on a marshmallow long enough and it springs you up a little.
   if (!upsideDown) {
     level.tiles.forEach((row, r) =>
@@ -433,6 +481,14 @@ function explore(level, seeds = null) {
       enter: TOASTER_ENTER,
       landing: simulateToaster(level, t),
     })),
+    ...dinoGeysers(level.def).map(g => ({
+      ...g,
+      enter: GEYSER_ENTER,
+      landing: simulateGeyser(level, g),
+    })),
+    ...castleCatapults(level.def)
+      .filter(c => !c.boulder)
+      .map(c => ({ ...c, enter: CATAPULT_ENTER, landing: simulateCatapult(level, c) })),
   ];
   // Zero gravity: letting go of a stretch in the air floats you off.
   const flings = new Map();
@@ -446,6 +502,15 @@ function explore(level, seeds = null) {
 
   while (queue.length) {
     const anchor = queue.shift();
+    const leaf = fernLeaves.length ? onLeaf(anchor) : null;
+    if (leaf) {
+      // A fern leaf flings you straight away: no time to stretch anywhere else
+      // (or to touch anything from there).
+      if (leaf.landing) {
+        visit({ ...leaf.landing }, anchor.moves + 1);
+      }
+      continue;
+    }
     reached.push(anchor);
     for (const ride of rides) {
       if (ride.landing && canStretchTo(anchor, ride.grab, ride.radius)) {
@@ -691,7 +756,8 @@ function exploreWithGravity(level) {
  * Haunted furniture is where it starts out, and pop-up windows are open.
  * Toppled towers of toy blocks (`toppled`, in the order they fell) have
  * fallen over. Toasters that have popped (`toasted`) have their toast out,
- * and sinks are full.
+ * and sinks are full. Secret doors that have been opened (`opened`) are open,
+ * and so are drawbridges whose levers have been pulled (`lowered`).
  */
 function levelView(
   level,
@@ -702,7 +768,9 @@ function levelView(
   withered = null,
   toppled = new Set(),
   pecked = new Set(),
-  toasted = new Set()
+  toasted = new Set(),
+  opened = new Set(),
+  lowered = new Set()
 ) {
   const tiles = level.tiles.map(row => row.map(k => (k === TileKind.LEAFY ? TileKind.EMPTY : k)));
   // The middle of a black hole hurts, and so does an alien plant until a
@@ -780,6 +848,20 @@ function levelView(
       }
     }
   }
+  if (level.def.secretDoors) {
+    secretDoors(level.def).forEach((d, i) => {
+      if (opened.has(i)) {
+        setSecretDoor(view, d, true);
+      }
+    });
+  }
+  if (level.def.drawbridges) {
+    castleDrawbridges(level.def).forEach((d, i) => {
+      if (lowered.has(i)) {
+        setDrawbridge(view, d, true);
+      }
+    });
+  }
   return view;
 }
 
@@ -817,6 +899,10 @@ export function solveLevel(level) {
   const pecked = new Set(before.pecked);
   const toasted = new Set(before.toasted);
   const toasters = kitchenToasters(level.def);
+  const opened = new Set(before.opened);
+  const doors = secretDoors(level.def);
+  const lowered = new Set(before.lowered);
+  const bridges = castleDrawbridges(level.def);
   const woodpeckers = (level.def.woodpeckers || []).map(wp => woodpeckerPerches(level, wp)[0]);
   let view;
   let result;
@@ -836,7 +922,9 @@ export function solveLevel(level) {
       withered,
       toppled,
       pecked,
-      toasted
+      toasted,
+      opened,
+      lowered
     );
     result = exploreWithGravity(view);
     let changed = false;
@@ -899,6 +987,20 @@ export function solveLevel(level) {
         changed = true;
       }
     });
+    // Press a button (or pull a lever) and its secret door slides open.
+    doors.forEach((d, i) => {
+      if (!opened.has(i) && result.canTouch(d, SWITCH_TOUCH - END_RADIUS)) {
+        opened.add(i);
+        changed = true;
+      }
+    });
+    // Pull a lever and its drawbridge comes down.
+    bridges.forEach((d, i) => {
+      if (d.lever && !lowered.has(i) && result.canTouch(d, SWITCH_TOUCH - END_RADIUS)) {
+        lowered.add(i);
+        changed = true;
+      }
+    });
     if (!changed) {
       break;
     }
@@ -930,7 +1032,22 @@ export function solveLevel(level) {
     woodpeckers: woodpeckers.map((_w, i) => pecked.has(i)),
     // Toasters you can pop (so their toast is out).
     toasters: toasters.map((_t, i) => toasted.has(i)),
-    state: { eaten, openColors, powered, woken, withered, toppled, pecked, toasted },
+    // Secret doors you can open (with their button or lever).
+    doors: doors.map((_d, i) => opened.has(i)),
+    // Drawbridges that are down (on a timer, or with their lever pulled).
+    drawbridges: bridges.map((d, i) => !d.lever || lowered.has(i)),
+    state: {
+      eaten,
+      openColors,
+      powered,
+      woken,
+      withered,
+      toppled,
+      pecked,
+      toasted,
+      opened,
+      lowered,
+    },
   };
 }
 

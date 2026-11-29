@@ -2,7 +2,7 @@
 //
 // type:   'normal'  - reach the exit
 //         'collect' - the exit stays locked until every power core (P) is taken (pearls on
-//                     the island, honey jars in the forest...)
+//                     the island, honey jars in the forest, amber in Dinosaur Valley...)
 //         'escape'  - something is chasing you; reach the exit before it gets you
 //         'boss'    - beat the boss (boss: 'crystal' for the crystal robot, 'machine'
 //                     for the factory's big machine: R marks its mouth, plus
@@ -21,6 +21,8 @@
 //         'bear' = the toy box's GIANT teddy bear, as tall as the whole level, that a
 //         kid's hand walks in from the left edge one step at a time: { kind: 'bear',
 //         delay, speed } (speed is how far it goes each second, on average)
+//         'collapse' = the pyramid caving in: falling ceiling and rubble coming down from
+//         the top of the level: { kind: 'collapse', delay, speed }
 // wind:   gusts that push the end you're dragging: { every, gust, strength, dir }
 //         (a gust every `every` seconds, lasting `gust` seconds; dir 1 = right, -1 = left).
 //         The wind also pulls kites (k) along; they sink slowly while it's calm.
@@ -202,6 +204,96 @@
 //         its arena at that height), plus arena: { from: [col, row], to: [col, row],
 //         drop: [col, row] }: it crashes onto the arena's floor when you get into its frying
 //         pan, and you're dropped back at `drop`.
+// mummies: mummies { at: [col, row], to, speed, toss } that shuffle back and forth along the
+//         floor between `at` and column `to` (speed default 32; 2 empty cells tall). If one grabs
+//         you it lifts you up and THROWS you (it never hurts): back the way you came ('left' or
+//         'right'), or `toss` (a direction like boosters use). Every throw must land you
+//         somewhere you stick. Then it stands there dizzy for a moment.
+// scarabs: scarab beetles { at: [col, row], to } that scuttle about on the floor between `at`
+//         and column `to`. They never hurt and never chase you: they run away, and hide in a
+//         crack when they can't run any farther.
+// rollingBoulders: { path: [[col, row], ...], every, offset, speed } boulders that rumble for a
+//         second, then roll along `path` (cells in a straight line from one to the next, along
+//         floors and down drops; the boulder sits on the floor of each cell) and smash at the
+//         end, where there must be something under it. A new one every `every` seconds (default
+//         5; speed default 140). They hurt.
+// darts:  dart traps { at: [col, row], dir, range }: a hole in the wall cell `at` that shoots darts
+//         `dir` ('left', 'right', 'up' or 'down') along the open cells in front of it (up to
+//         `range` tiles, default 8). When you pass in front, it clicks and glows red for a moment,
+//         then shoots; then it reloads. Darts hurt.
+// sandfalls: sandfalls { at: [col, row], on, off, offset } pouring from the ceiling just above the
+//         empty cell `at` down to the floor: off for `off` seconds (default 3, trickling for the
+//         last second as a warning), then pouring for `on` (default 2.5). The sand hurts and pushes
+//         you down. Sandfalls take turns unless `offset` says otherwise.
+// secretDoors: secret doors { from: [col, row], to: [col, row], button: [col, row] } (or `lever`
+//         instead of `button`): a rectangle of walls (#) in the map that slides up into the
+//         ceiling, for good, when you touch the button (in an empty cell on a floor) or the lever
+//         (in an empty cell beside a wall).
+// stoneBlocks: sliding stone blocks { from: [col, row], to: [col, row], width, speed } that slide
+//         back and forth like floating islands (2 tiles wide and slow by default).
+//         In the pyramid, lava is torch fire, water is an underground oasis, and the escape level
+//         has chaser kind 'collapse': the ceiling caves in from the top of the level, moving down
+//         { kind: 'collapse', delay, speed } (speed in pixels per second).
+// tarPits: tar pits { at: [col, row], width, depth } filling `width` cells (default 3) of row `row`,
+//         and `depth` rows (default 1) down from there, with sticky black tar (empty cells in the
+//         map, usually a dip in the ground). Stick to the tar and it holds you still for 2
+//         seconds; then you can stretch again, but only half as far while you're still in it. It
+//         never hurts.
+// geysers: geysers { at: [col, row], on, off, offset, speed } in a hole in the ground at the bottom
+//         of the empty cell `at` (on a floor). Each rests `off` seconds (default 3; bubbling and
+//         steaming for the last second, as a warning), then blasts hot water straight up for `on`
+//         seconds (default 1.5), launching you up (speed default 950, like a steam vent). It never
+//         hurts. Every blast must land you somewhere you stick. Geysers take turns unless
+//         `offset` says otherwise.
+// stompers: stomping dinosaurs { at: [col, row], to, speed } that walk back and forth along the
+//         floor between `at` and column `to` (speed default 45), stopping for a moment at each
+//         end. They need 3 empty cells of headroom. Their feet hurt if they step on you (not while
+//         they're stopped), and every footstep shakes the screen (that's just for show).
+// longNecks: long-neck dinosaurs { at: [col, row], to, width, speed }: friendly rides that walk
+//         back and forth (speed default 40). Their back is a floating island `width` tiles wide
+//         (default 3) in row `row`, with its left end going between columns `col` and `to`; their
+//         legs reach down to the floor (or wade into water) 1 to 3 rows below. The back's path and
+//         the cells under it must be empty. Stick to the back and ride along; walk under them, too.
+// ferns:  giant ferns { at: [col, row], width, dir }: a big leaf `width` cells wide (default 2) in
+//         row `row` from `at` (empty cells), on a stalk growing up from below. The leaf is a one-way
+//         platform: sit on it and it bends down, then springs back and flings you `dir` (a direction
+//         like boosters use, default 'up'). It never hurts. Every fling must land you somewhere you
+//         stick.
+//         In Dinosaur Valley, slippery walls (I) are shiny black obsidian (volcanic glass), lava is
+//         from the volcano, and collect levels have you collect chunks of amber (P).
+// drawbridges: castle drawbridges { at: [col, row], length, dir, down, up, offset, lever }: a heavy
+//         wooden bridge hinged at cell `at`, by the wall on the side away from `dir` ('right' or
+//         'left', default 'right'). Down, it's `length` cells (default 4) of row `row` going `dir`
+//         from `at` (usually over a moat); up, it stands against that wall: `length` cells of
+//         column `col`, up from `at` (blocking the gateway). All those cells are empty in the map.
+//         On a timer it's down for `down` seconds (default 4; its chains rattle for the last
+//         second, as a warning), swings up, stays up for `up` (default 3) and comes back down.
+//         With a `lever` ([col, row], an empty cell beside a wall) it starts up, and pulling the
+//         lever sends it down (and pulling it again, back up). It's sticky, and it HURTS if it
+//         swings up into you (sitting on it, or standing in the gateway).
+// catapults: catapults { at: [col, row], dir, speed } standing on the floor in empty cell `at`. Touch
+//         one and it loads you into its bucket, then flings you `dir` (a direction like boosters
+//         use, default 'up-right') at `speed` (default 950): you stick to the first sticky thing you
+//         hit, and it must land you somewhere you stick. With `boulder: true` it throws a boulder
+//         that way every `every` seconds instead (default 4; it cranks back with the boulder loaded
+//         for a second first, as a warning; `offset` shifts its timer). Boulders hurt.
+// portcullises: portcullis gates { at: [col, row], height, up, down, offset }: a spiked iron gate in
+//         column `col`, hanging from the ceiling just above `at` (its top cell), `height` cells tall
+//         (default 2) down to the floor (empty cells in the map). Up for `up` seconds (default 3.5;
+//         it rattles and drops a little for the last second, as a warning), then it SLAMS down and
+//         stays down for `down` (default 2.5; solid, NOT sticky), then cranks back up. It hurts if
+//         it slams down on you.
+// axes:   swinging axes and maces { at: [col, row], length, kind, swing, period, offset } hanging from
+//         the top of the empty cell `at` (just under the ceiling) on a pole `length` tiles long
+//         (default 2.5), with an axe blade (kind 'axe', the default) or a spiky ball ('mace') on the
+//         end, swinging `swing` radians each way (default 1), there and back every `period`
+//         seconds (default 3). The blade (or ball) hurts.
+//         In the castle, moats are water (W), slippery walls (I) are polished marble, and boss
+//         levels have you collect crown jewels (P). The boss is boss: 'dragon', the Dragon: R
+//         marks his middle (he flies from side to side of his arena at that height), plus
+//         arena: { from: [col, row], to: [col, row] }, whose bottom is its floor. Land on him with
+//         a catapult (his body is solid and sticky) and whack his belly. Dumbwaiters work just
+//         like in the haunted house.
 
 export const WORLDS = [
   { id: 'lab', name: 'The Lab', theme: 'lab' },
@@ -222,6 +314,9 @@ export const WORLDS = [
   { id: 'toys', name: 'The Toy Box', theme: 'toys' },
   { id: 'forest', name: 'The Forest', theme: 'forest' },
   { id: 'kitchen', name: 'The Kitchen', theme: 'kitchen' },
+  { id: 'pyramid', name: 'The Pyramid', theme: 'pyramid' },
+  { id: 'dino', name: 'Dinosaur Valley', theme: 'dino' },
+  { id: 'castle', name: 'The Castle', theme: 'castle' },
 ];
 
 export const LEVELS = [
@@ -2390,6 +2485,459 @@ export const LEVELS = [
       '#.........P.######...........................#',
       '#.S.........######...C....................E..#',
       '##############################################',
+    ],
+  },
+  // ------------------------------------------------------------- THE PYRAMID
+  {
+    id: '19-1',
+    world: 'pyramid',
+    name: 'Mummy Dearest',
+    type: 'normal',
+    hint: "Mummies grab you and THROW you (it doesn't hurt). Sneak past along the ceiling, or while one is dizzy! Get out of quicksand fast.",
+    mummies: [
+      { at: [7, 13], to: 15 },
+      { at: [42, 6], to: 33 },
+    ],
+    scarabs: [
+      { at: [3, 13], to: 6 },
+      { at: [9, 9], to: 11 },
+      { at: [26, 13], to: 30 },
+      { at: [40, 6], to: 43 },
+    ],
+    map: [
+      '##############################################',
+      '##############################################',
+      '##############################################',
+      '##############################################',
+      '##################IIIIIIIIIIIII###############',
+      '##################....................T......#',
+      '######....########..........................E#',
+      '######.........................###############',
+      '######.......................T.###############',
+      '######.$....^^.................###############',
+      '##################.............###############',
+      '##################.............###############',
+      '#...........T..................###############',
+      '#.S........................C...###############',
+      '#####################qqqqq####################',
+    ],
+  },
+  {
+    id: '19-2',
+    world: 'pyramid',
+    name: 'Rock and Roll',
+    type: 'normal',
+    hint: 'Boulders roll down the stairs: listen for the rumble, and climb between them! Pull levers and press buttons to open secret doors.',
+    // Boulders roll down the stairs and fall into the fire pit at the bottom.
+    rollingBoulders: [
+      {
+        path: [
+          [46, 9],
+          [38, 9],
+          [38, 10],
+          [34, 10],
+          [34, 11],
+          [30, 11],
+          [30, 12],
+          [26, 12],
+          [26, 13],
+          [22, 13],
+          [22, 14],
+          [21, 14],
+        ],
+      },
+    ],
+    // The lever up in the little room opens the way to the stairs; the button
+    // at the top of the stairs opens the way to the door.
+    secretDoors: [
+      { from: [7, 11], to: [7, 14], lever: [6, 4] },
+      { from: [37, 2], to: [37, 3], button: [42, 9] },
+    ],
+    scarabs: [{ at: [9, 14], to: 18 }],
+    map: [
+      '################################################',
+      '################################################',
+      '#########................T...........#.........#',
+      '#......##.E..........................#.........#',
+      '#.T....############IIIIIIIIIIIIIIIIIIIIIIII..###',
+      '#......############I...........................#',
+      '###..##############I...........................#',
+      '###..##############I............T..............#',
+      '###..##############I...........................#',
+      '###..##############I...........................#',
+      '###..##############I...................#########',
+      '#......#...........................#############',
+      '#......#.......................#################',
+      '#......#...................#####################',
+      '#.S....#....C..........#########################',
+      '#####################L##########################',
+    ],
+  },
+  {
+    id: '19-3',
+    world: 'pyramid',
+    name: 'Sands of Time',
+    type: 'normal',
+    hint: 'Sand pours from the ceiling (it trickles first): wait for it to stop! Holes in the walls shoot darts when they click and glow red. Keep moving!',
+    // The sandfalls take turns blocking the long corridor.
+    sandfalls: [
+      { at: [10, 14] },
+      { at: [17, 14] },
+      { at: [24, 14] },
+      { at: [38, 2], offset: 0.5 },
+      { at: [9, 5] },
+    ],
+    // Dart traps shoot across the shaft, and down from the ceiling at the top.
+    darts: [
+      { at: [30, 12], dir: 'right' },
+      { at: [34, 9], dir: 'left' },
+      { at: [30, 5], dir: 'right' },
+      { at: [42, 1], dir: 'down' },
+    ],
+    scarabs: [
+      { at: [3, 16], to: 8 },
+      { at: [16, 10], to: 27 },
+    ],
+    map: [
+      '##############################################',
+      '##############################################',
+      '###############################..........T...#',
+      '##########....................#.............E#',
+      '##########....................#...############',
+      '####..........................#...############',
+      '####..........................#...############',
+      '####..............................############',
+      '####..............................############',
+      '####..T.......................#...############',
+      '####........^^^...............#...############',
+      '###############################...############',
+      '###############################...############',
+      '###############################...############',
+      '#.................................############',
+      '#.............T...................############',
+      '#.S..^^.........................C.############',
+      '####################WW########################',
+    ],
+  },
+  {
+    id: '19-4',
+    world: 'pyramid',
+    name: 'Bringing Down the House',
+    type: 'escape',
+    hint: 'The pyramid is falling down! Get DOWN to the door at the bottom, fast, before the ceiling comes down on you!',
+    chaser: { kind: 'collapse', delay: 4, speed: 16 },
+    // A sliding stone block carries you over the torch fire.
+    stoneBlocks: [{ from: [22, 9], to: [18, 9] }],
+    mummies: [{ at: [21, 20], to: 26 }],
+    sandfalls: [{ at: [23, 11] }],
+    // The button opens the way to the hole in the floor.
+    secretDoors: [{ from: [25, 11], to: [25, 13], button: [13, 13] }],
+    rollingBoulders: [
+      {
+        path: [
+          [36, 17],
+          [16, 17],
+          [16, 20],
+        ],
+      },
+    ],
+    scarabs: [
+      { at: [17, 5], to: 23 },
+      { at: [12, 20], to: 15 },
+      { at: [30, 20], to: 38 },
+    ],
+    map: [
+      '..................#######..................',
+      '.................####.####.................',
+      '................####.T.####................',
+      '...............####.....####...............',
+      '..............####...S...####..............',
+      '.............####.........####.............',
+      '............############..#####............',
+      '...........####.............####...........',
+      '..........####...............####..........',
+      '.........####.................####.........',
+      '........########..#LLLL############........',
+      '.......####..............#......####.......',
+      '......####...............#.......####......',
+      '.....####..T.............#.....C..####.....',
+      '....#######################..##########....',
+      '...####.............................####...',
+      '..####...............................####..',
+      '.####.................................####.',
+      '###############..##########################',
+      '###................................T....###',
+      '##..........................E....^^......##',
+      '######WW##LL###############################',
+    ],
+  },
+  // ------------------------------------------------------- DINOSAUR VALLEY
+  {
+    id: '20-1',
+    world: 'dino',
+    name: 'Tar-rific!',
+    type: 'normal',
+    hint: "Sticky tar holds you still for a moment (it doesn't hurt). Geysers bubble, then WHOOSH: wait by one and it blasts you up!",
+    // Three tar pits too wide to stretch over: you have to go through the tar.
+    tarPits: [
+      { at: [9, 13], width: 8 },
+      { at: [25, 6], width: 6 },
+      { at: [34, 13], width: 6 },
+    ],
+    // The geysers blast you up under the overhangs of the slippery obsidian cliffs.
+    geysers: [{ at: [19, 12] }, { at: [41, 12] }],
+    map: [
+      '..................................................',
+      '..................................................',
+      '..................................................',
+      '............................................T.....',
+      '..................................................',
+      '......................C........................E..',
+      '..................#######......###......##########',
+      '....................IIIIIIII######........IIIIIIII',
+      '....................IIIIIIII######........IIIIIIII',
+      '....................IIIIIIII######........IIIIIIII',
+      '....................IIIIIIII######........IIIIIIII',
+      '............T.......IIIIIIII######...T....IIIIIIII',
+      '..S.................IIIIIIII######........IIIIIIII',
+      '#########........#################......##########',
+      '##################################################',
+    ],
+  },
+  {
+    id: '20-2',
+    world: 'dino',
+    name: 'Stomping Grounds',
+    type: 'normal',
+    hint: 'Big dinosaurs stomp back and forth: their feet hurt! Climb up out of the way and let them walk by underneath you.',
+    // Each dinosaur stomps across the whole way through; climb onto the log or
+    // the rock in the middle and let it walk by underneath.
+    stompers: [
+      { at: [9, 12], to: 17 },
+      { at: [25, 9], to: 33 },
+      { at: [55, 12], to: 47 },
+    ],
+    map: [
+      '............................................................',
+      '............................................................',
+      '............................................................',
+      '....................T.......................................',
+      '....................##......................................',
+      '....................##......................................',
+      '....................##########..............................',
+      '....................##...................T..................',
+      '....................##......................................',
+      '............---.....##..............C...X..X......---.......',
+      '....................##################......................',
+      '....................##################......................',
+      '..S.................##################....................E.',
+      '######################################LLLLLLL###############',
+      '############################################################',
+    ],
+  },
+  {
+    id: '20-3',
+    world: 'dino',
+    name: 'Neck and Neck',
+    type: 'normal',
+    hint: 'Long-neck dinosaurs are friendly: ride on their backs across the lake! Sit on a giant fern leaf and it flings you. BOING!',
+    // Two long-necks wade across the lake, one after the other.
+    longNecks: [
+      { at: [12, 11], to: 19 },
+      { at: [31, 11], to: 24 },
+    ],
+    // One fern flings you up the obsidian cliff, the other over the lava.
+    ferns: [{ at: [38, 11] }, { at: [45, 4], dir: 'up-right' }],
+    // A swinging vine (like the jungle's) hangs from the cliff's overhang.
+    vines: [{ at: [38, 7], length: 3 }],
+    map: [
+      '..............................................................',
+      '..............................................................',
+      '..............................................................',
+      '..............................................................',
+      '..............................................................',
+      '..........................................................T...',
+      '......................................##########..............',
+      '........................................IIIIIIII..............',
+      '........................................IIIIIIII............E.',
+      '........................................IIIIIIII......########',
+      '........................................IIIIIIII......########',
+      '......................T.................IIIIIIII......########',
+      '......................##................IIIIIIII......########',
+      '..S...................##............C...IIIIIIII......########',
+      '############WWWWWWWWWW##WWWWWWWWWW######IIIIIIII......########',
+      '############WWWWWWWWWW##WWWWWWWWWW######IIIIIIIILLLLLL########',
+      '##############################################################',
+      '##############################################################',
+    ],
+  },
+  {
+    id: '20-4',
+    world: 'dino',
+    name: 'Amber Alert',
+    type: 'collect',
+    hint: 'Collect all the amber to open the door (look, there are bugs inside)! Use everything you know about Dinosaur Valley.',
+    tarPits: [{ at: [5, 16], width: 10 }],
+    geysers: [{ at: [18, 15] }],
+    stompers: [{ at: [27, 8], to: 34 }],
+    longNecks: [
+      { at: [44, 11], to: 48 },
+      { at: [59, 11], to: 55 },
+    ],
+    ferns: [{ at: [63, 11] }],
+    map: [
+      '..................................................................................',
+      '..................................................................................',
+      '..................................................................................',
+      '..................................T...............................................',
+      '..................................................................P...............',
+      '..............................---..............................######.............',
+      '.................................................................IIII.............',
+      '.....................................P...........................IIII...T.........',
+      '......................C.....P....................................IIII.............',
+      '.................###################qqqqq........................IIII..X..X....E..',
+      '...................IIIIII################........................IIII.......######',
+      '...................IIIIII################........................IIII.......######',
+      '...................IIIIII################...........P............IIII.......######',
+      '...................IIIIII################......................C.IIII.......######',
+      '...................IIIIII###################WWWWWWWW##WWWWWWWW###IIII.......######',
+      '..S.......P........IIIIII###################WWWWWWWW##WWWWWWWW###IIIILLLLLLL######',
+      '#####..........###################################################################',
+      '##################################################################################',
+    ],
+  },
+  // -------------------------------------------------------------- THE CASTLE
+  {
+    id: '21-1',
+    world: 'castle',
+    name: 'Drawbridge Over Troubled Water',
+    type: 'normal',
+    hint: "Don't fall in the moat! Cross the drawbridge while it's down: when its chains rattle, it's about to swing UP (and that hurts). Pull the lever to work the other one.",
+    // The castle gate's drawbridge goes up and down on a timer; the keep's
+    // drawbridge only comes down when you pull the lever by the pillar.
+    drawbridges: [
+      { at: [16, 10], length: 7, dir: 'left', down: 6 },
+      { at: [35, 10], length: 7, dir: 'left', lever: [25, 8] },
+    ],
+    map: [
+      '.................####...............##########',
+      '.................####...............####.....#',
+      '.................####...............####.....#',
+      '.................####...............####.....#',
+      '.................####T..............####.....#',
+      '.................####--.............####.....#',
+      '.................####...............####.....#',
+      '............T....####...#...........####.....#',
+      '........................#....................#',
+      '..S...................C.#..................E.#',
+      '##########.......############.......##########',
+      '##########WWWWWWW############WWWWWWW##########',
+      '##########WWWWWWW############WWWWWWW##########',
+      '##########WWWWWWW############WWWWWWW##########',
+      '##############################################',
+    ],
+  },
+  {
+    id: '21-2',
+    world: 'castle',
+    name: 'Siege the Day',
+    type: 'normal',
+    hint: 'Touch a catapult and it flings you across the room: WHOOSH! Watch out for catapults that throw boulders. When one cranks back, a boulder is coming!',
+    catapults: [
+      { at: [13, 11], dir: 'up-right', speed: 1400 },
+      { at: [44, 1], dir: 'up-left', speed: 500, boulder: true },
+      { at: [45, 1], dir: 'up-right', speed: 1100 },
+    ],
+    // The dumbwaiter brings you back up to the wall walk from the courtyard.
+    dumbwaiters: [{ col: 29, from: 11, to: 4 }],
+    map: [
+      '............................................................',
+      '..................................T.........................',
+      '..........................................####...........E..',
+      '........................#.#....C..........####......########',
+      '........................#####.################......########',
+      '........................####I.IIIIIIIIIIII####......########',
+      '........................####..............####......########',
+      '........................####..............####......########',
+      '........................####..............####......########',
+      '........................####..............####......########',
+      '........................####..............####......########',
+      '..S.....................####.......T......####......########',
+      '################WWWWWWWW######################WWWWWW########',
+      '################WWWWWWWW######################WWWWWW########',
+      '################WWWWWWWW######################WWWWWW########',
+      '############################################################',
+    ],
+  },
+  {
+    id: '21-3',
+    world: 'castle',
+    name: 'Axe Me Anything',
+    type: 'normal',
+    hint: 'Swinging axes and maces hurt: wait for one to swing away, then hurry under it! Portcullis gates rattle, then SLAM down. Go through while they are up.',
+    // Every hall has something swinging in it, and every doorway has a gate.
+    axes: [
+      { at: [9, 9], swing: 1.25, period: 4 },
+      { at: [19, 9], swing: 1.25, period: 3.5, offset: 1 },
+      { at: [31, 3], kind: 'mace', swing: 1.25, period: 3.5 },
+      { at: [22, 3], swing: 1.25, period: 4, offset: 2 },
+    ],
+    portcullises: [{ at: [32, 10] }, { at: [14, 4] }],
+    // The dumbwaiter is the only way up to the top hall.
+    dumbwaiters: [{ col: 38, from: 11, to: 6 }],
+    boxItems: ['token'],
+    map: [
+      '############################################',
+      '############################################',
+      '#IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII##',
+      '#............###..........................##',
+      '#.........................................##',
+      '#..E.....................................M##',
+      '#####################################I.I####',
+      '#####################################I.I####',
+      '#IIIIIIIIIIIIIIIIIIIIIIIIIIIIII###IIII.IIII#',
+      '#..............................###.........#',
+      '#..........................................#',
+      '#.S................T...............C.......#',
+      '############################################',
+    ],
+  },
+  {
+    id: '21-4',
+    world: 'castle',
+    name: 'Enter the Dragon',
+    type: 'boss',
+    hint: 'Collect the crown jewels, then face the Dragon! Use a catapult to land on him, climb around and WHACK his belly!',
+    boss: 'dragon',
+    // The Dragon flies along the throne room (at R), too high to reach without
+    // a catapult. Beat him for the last crown jewel.
+    arena: { from: [21, 4], to: [48, 13] },
+    catapults: [
+      { at: [24, 13], dir: 'up-right', speed: 1300 },
+      { at: [44, 13], dir: 'up-left', speed: 1300 },
+    ],
+    // One jewel is in the vault behind the portcullis, one up in the gallery
+    // (past the giant axe), and one on the stepping stone in the moat.
+    portcullises: [{ at: [4, 12], height: 2 }],
+    axes: [{ at: [8, 2], length: 5.5, swing: 0.9, period: 4.5 }],
+    dumbwaiters: [{ col: 15, from: 13, to: 8 }],
+    map: [
+      '##################################################',
+      '##################################################',
+      '#...................##############################',
+      '#...................IIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
+      '#...................I............................I',
+      '#...................I............................I',
+      '#...................I............................I',
+      '#..P................I.............R..............I',
+      '###############.....I............................I',
+      '#IIIIIIIIIIIIII.....I............................I',
+      '#...#...............I............................I',
+      '#...#............................................I',
+      '#................................................I',
+      '#.P....S..P.......C............................E.I',
+      '########WWXWW#####################################',
+      '##################################################',
     ],
   },
 ];

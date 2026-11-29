@@ -137,6 +137,12 @@ export const TileKind = {
   LEAF_PILE: 55, // a safe leaf pile (from def.leafPiles; not solid, but you sink in and stick)
   TOAST: 56, // toast that popped out of a toaster (sticky; never in a map, see kitchen.js)
   FRIDGE_DOOR: 57, // a shut fridge door (solid, NOT sticky; never in a map, see kitchen.js)
+  SECRET_DOOR: 58, // a pyramid's secret door, shut (from def.secretDoors; solid, sticky)
+  TAR: 59, // a dinosaur valley tar pit (from def.tarPits; solid, sticky, holds you for a while)
+  FERN: 60, // a giant fern leaf (from def.ferns; a one-way platform that flings you)
+  DRAGON: 61, // the castle dragon's body (solid, sticky; never in a map, see dragonBoss.js)
+  DRAWBRIDGE: 62, // a castle drawbridge where it is right now (from def.drawbridges; sticky)
+  PORTCULLIS: 63, // a slammed-shut portcullis gate (solid, NOT sticky; never in a map)
 };
 
 // Tiles that work like one-way platforms: stretch up through them from
@@ -150,6 +156,7 @@ const PLATFORMS = new Set([
   TileKind.LEAF,
   TileKind.FLUFFY,
   TileKind.ICE_CREAM,
+  TileKind.FERN,
 ]);
 
 export function isPlatformKind(kind) {
@@ -234,6 +241,11 @@ const SOLID = new Set([
   TileKind.HOLLOW_LOG,
   TileKind.TOAST,
   TileKind.FRIDGE_DOOR,
+  TileKind.SECRET_DOOR,
+  TileKind.TAR,
+  TileKind.DRAGON,
+  TileKind.DRAWBRIDGE,
+  TileKind.PORTCULLIS,
 ]);
 const STICKY = new Set([
   TileKind.WALL,
@@ -269,6 +281,10 @@ const STICKY = new Set([
   TileKind.BARK_HOLE,
   TileKind.HOLLOW_LOG,
   TileKind.TOAST,
+  TileKind.SECRET_DOOR,
+  TileKind.TAR,
+  TileKind.DRAGON,
+  TileKind.DRAWBRIDGE,
   // Webs and leaf piles are the only sticky things that aren't solid.
   TileKind.WEB,
   TileKind.LEAF_PILE,
@@ -368,6 +384,8 @@ export function parseLevel(def) {
     mushrooms: [],
     hollowLogs: [],
     leafPiles: [],
+    tarPits: [],
+    ferns: [],
     // Which way is down: 1 normally, -1 while a gravity switch has flipped it.
     gravity: 1,
     // Zero gravity zones, as pixel rectangles (see def.zeroG).
@@ -680,6 +698,10 @@ export function parseLevel(def) {
   placeMushrooms(level);
   placeHollowLogs(level);
   placeLeafPiles(level);
+  placeSecretDoors(level);
+  placeTarPits(level);
+  placeFerns(level);
+  placeDrawbridges(level);
   findRopes(level);
   if (!level.exit && def.type !== 'boss') {
     throw new Error(`${def.id}: map has no exit (E)`);
@@ -900,6 +922,115 @@ function placeLeafPiles(level) {
       }
     }
     level.leafPiles.push({ col, row, width, water, cells });
+  }
+}
+
+/**
+ * Secret doors (def.secretDoors): { from: [col, row], to: [col, row] } is a
+ * rectangle of walls (#) in the map that are really a hidden door, which
+ * slides open (for good) when you touch its `button` (an empty cell on a
+ * floor) or its `lever` (an empty cell beside a wall). See pyramid.js.
+ */
+function placeSecretDoors(level) {
+  for (const d of level.def.secretDoors || []) {
+    const [c0, c1] = [d.from[0], d.to[0]].sort((a, b) => a - b);
+    const [r0, r1] = [d.from[1], d.to[1]].sort((a, b) => a - b);
+    const at = d.button || d.lever;
+    if (!at || (d.button && d.lever)) {
+      throw new Error(`${level.def.id}: a secret door needs a button or a lever (just one)`);
+    }
+    if (level.def.map[at[1]]?.[at[0]] !== '.') {
+      throw new Error(`${level.def.id}: a secret door's switch at ${at} isn't in an empty cell`);
+    }
+    for (let row = r0; row <= r1; row++) {
+      for (let col = c0; col <= c1; col++) {
+        if (level.def.map[row]?.[col] !== '#') {
+          throw new Error(`${level.def.id}: the secret door at ${col},${row} isn't in a wall`);
+        }
+        level.tiles[row][col] = TileKind.SECRET_DOOR;
+      }
+    }
+  }
+}
+
+/**
+ * Tar pits (def.tarPits): { at: [col, row], width, depth } fills `width` cells
+ * (default 3) of row `row`, starting at `at`, and `depth` rows (default 1) down
+ * from there, with sticky black tar (all empty cells in the map). The tar is
+ * solid and sticky, but holds you still for a while (see dino.js).
+ */
+function placeTarPits(level) {
+  for (const t of level.def.tarPits || []) {
+    const [col, row] = t.at;
+    const width = t.width || 3;
+    const depth = t.depth || 1;
+    const cells = [];
+    for (let r = row; r < row + depth; r++) {
+      for (let k = 0; k < width; k++) {
+        cells.push({ col: col + k, row: r });
+      }
+    }
+    placeCells(level, 'a tar pit', cells, TileKind.TAR);
+    level.tarPits.push({ col, row, width, depth, cells });
+  }
+}
+
+/**
+ * Giant ferns (def.ferns): { at: [col, row], width, dir } is a big leaf `width`
+ * cells wide (default 2) in row `row`, starting at `at` (empty cells in the
+ * map). It's a one-way platform; sit on it and it bends down and flings you
+ * `dir` (see dino.js).
+ */
+function placeFerns(level) {
+  for (const f of level.def.ferns || []) {
+    const [col, row] = f.at;
+    const width = f.width || 2;
+    const cells = [];
+    for (let k = 0; k < width; k++) {
+      cells.push({ col: col + k, row });
+    }
+    placeCells(level, 'a fern leaf', cells, TileKind.FERN);
+    level.ferns.push({ col, row, width, cells });
+  }
+}
+
+/**
+ * Where a castle drawbridge (def.drawbridges) is when it's down and when it's
+ * up. { at: [col, row], length, dir } is hinged at cell `at`, next to the wall
+ * on the side away from `dir` ('right' or 'left', default 'right'). Lowered,
+ * it's `length` cells (default 4) of row `row` going `dir` from `at`; raised,
+ * it stands up against that wall: the `length` cells of column `col` just
+ * above `at`. It turns on the top corner of `at` by the wall.
+ */
+export function drawbridgeShape(d) {
+  const [col, row] = d.at;
+  const length = d.length || 4;
+  const dir = d.dir === 'left' ? -1 : 1;
+  const lowered = [];
+  const raised = [];
+  for (let k = 0; k < length; k++) {
+    lowered.push({ col: col + dir * k, row });
+    raised.push({ col, row: row - 1 - k });
+  }
+  const pivot = { x: (dir > 0 ? col : col + 1) * TILE, y: row * TILE };
+  return { col, row, length, dir, lowered, raised, pivot };
+}
+
+/**
+ * Castle drawbridges (def.drawbridges, see drawbridgeShape): all their cells
+ * must be empty in the map. One on a timer starts out down; one worked by a
+ * `lever` (an empty cell beside a wall) starts out up. See castle.js.
+ */
+function placeDrawbridges(level) {
+  for (const d of level.def.drawbridges || []) {
+    const shape = drawbridgeShape(d);
+    placeCells(level, 'a drawbridge', [...shape.lowered, ...shape.raised], TileKind.EMPTY);
+    if (d.lever && level.def.map[d.lever[1]]?.[d.lever[0]] !== '.') {
+      throw new Error(`${level.def.id}: a drawbridge's lever at ${d.lever} isn't in an empty cell`);
+    }
+    for (const c of d.lever ? shape.raised : shape.lowered) {
+      level.tiles[c.row][c.col] = TileKind.DRAWBRIDGE;
+    }
   }
 }
 

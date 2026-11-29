@@ -89,3 +89,14 @@ describe('slime jet', () => {
     expect(hasSlimeJet({ ...emptyProgress(), slimeJet: true })).toBe(true);
   });
 });
+
+describe('slime armor', () => {
+  it('is unlocked by beating the Dragon', async () => {
+    const { hasSlimeArmor } = await import('./progress.js');
+    const p = emptyProgress();
+    expect(hasSlimeArmor(p)).toBe(false);
+    p.best['21-4'] = { score: 1000, tokens: 0 };
+    expect(hasSlimeArmor(p)).toBe(true);
+    expect(hasSlimeArmor({ ...emptyProgress(), slimeArmor: true })).toBe(true);
+  });
+});

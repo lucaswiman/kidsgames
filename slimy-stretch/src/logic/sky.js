@@ -47,6 +47,8 @@ export const DUMBWAITER_SPEED = 60; // the haunted house's dumbwaiters (see floa
 export const LIFT_SPEED = 70; // the robot factory's lifts (see floatingPlatforms)
 export const HELPER_SPEED = 50; // the robot factory's robot helpers (see floatingPlatforms)
 export const TRAIN_SPEED = 75; // the toy box's toy trains (see floatingPlatforms)
+export const STONE_SPEED = 45; // the pyramid's sliding stone blocks (see floatingPlatforms)
+export const LONGNECK_SPEED = 40; // dinosaur valley's long-neck dinosaurs (see floatingPlatforms)
 
 export const KITE_STRING = 2.2 * TILE; // how far below the kite the end of its string hangs
 export const KITE_GRAB = 30;
@@ -172,7 +174,13 @@ export function rainbowArc(def) {
  * along a floor: { at: [col, row], to, speed } walks between `at` and
  * column `to`. The toy box's toy trains (def.trains) chug back and forth along
  * their track the same way: { at: [col, row], to, length, speed }, `length`
- * tiles long (default 3).
+ * tiles long (default 3). The pyramid's sliding stone blocks (def.stoneBlocks)
+ * are floating islands too: { from: [col, row], to: [col, row], width, speed }
+ * (2 tiles wide by default, and slow). Dinosaur Valley's long-neck dinosaurs
+ * (def.longNecks) walk back and forth along the floor, and their backs are
+ * floating islands: { at: [col, row], to, width, speed } has its back in row
+ * `row`, `width` tiles wide (default 3) with its left end at column `col`, and
+ * walks until its left end is at column `to`.
  */
 export function floatingPlatforms(def) {
   const shaft = (e, width, speed) => ({
@@ -204,7 +212,30 @@ export function floatingPlatforms(def) {
     speed: t.speed || TRAIN_SPEED,
     train: true,
   }));
-  return [...(def.islands || []), ...elevators, ...dumbwaiters, ...lifts, ...helpers, ...trains];
+  const stones = (def.stoneBlocks || []).map(s => ({
+    from: s.from,
+    to: s.to,
+    width: s.width || 2,
+    speed: s.speed || STONE_SPEED,
+    stone: true,
+  }));
+  const necks = (def.longNecks || []).map(n => ({
+    from: n.at,
+    to: [n.to, n.at[1]],
+    width: n.width || 3,
+    speed: n.speed || LONGNECK_SPEED,
+    longNeck: true,
+  }));
+  return [
+    ...(def.islands || []),
+    ...elevators,
+    ...dumbwaiters,
+    ...lifts,
+    ...helpers,
+    ...trains,
+    ...stones,
+    ...necks,
+  ];
 }
 
 /** The two ends of a floating island's path (top-left corners, in pixels). */
@@ -425,6 +456,8 @@ export class SkyStuff {
       lift: !!def.lift, // drawn as a factory lift (see robotsView.js)
       helper: !!def.helper, // drawn as a robot helper (see robotsView.js)
       train: !!def.train, // drawn as a toy train (see toysView.js)
+      stone: !!def.stone, // drawn as a sliding stone block (see pyramidView.js)
+      longNeck: !!def.longNeck, // drawn as a long-neck dinosaur (see dinoView.js)
       under,
       cells: [],
     };

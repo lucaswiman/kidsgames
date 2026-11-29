@@ -43,7 +43,8 @@ export default defineConfig({
   plugins: [serviceWorker()],
   build: {
     outDir: 'dist',
-    chunkSizeWarningLimit: 2000,
+    // The whole game (Phaser and all 84 levels) is one file, saved for offline play.
+    chunkSizeWarningLimit: 2500,
   },
   test: {
     environment: 'node',
