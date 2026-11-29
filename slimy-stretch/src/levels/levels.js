@@ -261,6 +261,39 @@
 //         stick.
 //         In Dinosaur Valley, slippery walls (I) are shiny black obsidian (volcanic glass), lava is
 //         from the volcano, and collect levels have you collect chunks of amber (P).
+// drawbridges: castle drawbridges { at: [col, row], length, dir, down, up, offset, lever }: a heavy
+//         wooden bridge hinged at cell `at`, by the wall on the side away from `dir` ('right' or
+//         'left', default 'right'). Down, it's `length` cells (default 4) of row `row` going `dir`
+//         from `at` (usually over a moat); up, it stands against that wall: `length` cells of
+//         column `col`, up from `at` (blocking the gateway). All those cells are empty in the map.
+//         On a timer it's down for `down` seconds (default 4; its chains rattle for the last
+//         second, as a warning), swings up, stays up for `up` (default 3) and comes back down.
+//         With a `lever` ([col, row], an empty cell beside a wall) it starts up, and pulling the
+//         lever sends it down (and pulling it again, back up). It's sticky, and it HURTS if it
+//         swings up into you (sitting on it, or standing in the gateway).
+// catapults: catapults { at: [col, row], dir, speed } standing on the floor in empty cell `at`. Touch
+//         one and it loads you into its bucket, then flings you `dir` (a direction like boosters
+//         use, default 'up-right') at `speed` (default 950): you stick to the first sticky thing you
+//         hit, and it must land you somewhere you stick. With `boulder: true` it throws a boulder
+//         that way every `every` seconds instead (default 4; it cranks back with the boulder loaded
+//         for a second first, as a warning; `offset` shifts its timer). Boulders hurt.
+// portcullises: portcullis gates { at: [col, row], height, up, down, offset }: a spiked iron gate in
+//         column `col`, hanging from the ceiling just above `at` (its top cell), `height` cells tall
+//         (default 2) down to the floor (empty cells in the map). Up for `up` seconds (default 3.5;
+//         it rattles and drops a little for the last second, as a warning), then it SLAMS down and
+//         stays down for `down` (default 2.5; solid, NOT sticky), then cranks back up. It hurts if
+//         it slams down on you.
+// axes:   swinging axes and maces { at: [col, row], length, kind, swing, period, offset } hanging from
+//         the top of the empty cell `at` (just under the ceiling) on a pole `length` tiles long
+//         (default 2.5), with an axe blade (kind 'axe', the default) or a spiky ball ('mace') on the
+//         end, swinging `swing` radians each way (default 1), there and back every `period`
+//         seconds (default 3). The blade (or ball) hurts.
+//         In the castle, moats are water (W), slippery walls (I) are polished marble, and boss
+//         levels have you collect crown jewels (P). The boss is boss: 'dragon', the Dragon: R
+//         marks his middle (he flies from side to side of his arena at that height), plus
+//         arena: { from: [col, row], to: [col, row] }, whose bottom is its floor. Land on him with
+//         a catapult (his body is solid and sticky) and whack his belly. Dumbwaiters work just
+//         like in the haunted house.
 
 export const WORLDS = [
   { id: 'lab', name: 'The Lab', theme: 'lab' },
@@ -283,6 +316,7 @@ export const WORLDS = [
   { id: 'kitchen', name: 'The Kitchen', theme: 'kitchen' },
   { id: 'pyramid', name: 'The Pyramid', theme: 'pyramid' },
   { id: 'dino', name: 'Dinosaur Valley', theme: 'dino' },
+  { id: 'castle', name: 'The Castle', theme: 'castle' },
 ];
 
 export const LEVELS = [
@@ -2714,6 +2748,8 @@ export const LEVELS = [
     ],
     // One fern flings you up the obsidian cliff, the other over the lava.
     ferns: [{ at: [38, 11] }, { at: [45, 4], dir: 'up-right' }],
+    // A swinging vine (like the jungle's) hangs from the cliff's overhang.
+    vines: [{ at: [38, 7], length: 3 }],
     map: [
       '..............................................................',
       '..............................................................',
@@ -2768,6 +2804,140 @@ export const LEVELS = [
       '..S.......P........IIIIII###################WWWWWWWW##WWWWWWWW###IIIILLLLLLL######',
       '#####..........###################################################################',
       '##################################################################################',
+    ],
+  },
+  // -------------------------------------------------------------- THE CASTLE
+  {
+    id: '21-1',
+    world: 'castle',
+    name: 'Drawbridge Over Troubled Water',
+    type: 'normal',
+    hint: "Don't fall in the moat! Cross the drawbridge while it's down: when its chains rattle, it's about to swing UP (and that hurts). Pull the lever to work the other one.",
+    // The castle gate's drawbridge goes up and down on a timer; the keep's
+    // drawbridge only comes down when you pull the lever by the pillar.
+    drawbridges: [
+      { at: [16, 10], length: 7, dir: 'left', down: 6 },
+      { at: [35, 10], length: 7, dir: 'left', lever: [25, 8] },
+    ],
+    map: [
+      '.................####...............##########',
+      '.................####...............####.....#',
+      '.................####...............####.....#',
+      '.................####...............####.....#',
+      '.................####T..............####.....#',
+      '.................####--.............####.....#',
+      '.................####...............####.....#',
+      '............T....####...#...........####.....#',
+      '........................#....................#',
+      '..S...................C.#..................E.#',
+      '##########.......############.......##########',
+      '##########WWWWWWW############WWWWWWW##########',
+      '##########WWWWWWW############WWWWWWW##########',
+      '##########WWWWWWW############WWWWWWW##########',
+      '##############################################',
+    ],
+  },
+  {
+    id: '21-2',
+    world: 'castle',
+    name: 'Siege the Day',
+    type: 'normal',
+    hint: 'Touch a catapult and it flings you across the room: WHOOSH! Watch out for catapults that throw boulders. When one cranks back, a boulder is coming!',
+    catapults: [
+      { at: [13, 11], dir: 'up-right', speed: 1400 },
+      { at: [44, 1], dir: 'up-left', speed: 500, boulder: true },
+      { at: [45, 1], dir: 'up-right', speed: 1100 },
+    ],
+    // The dumbwaiter brings you back up to the wall walk from the courtyard.
+    dumbwaiters: [{ col: 29, from: 11, to: 4 }],
+    map: [
+      '............................................................',
+      '..................................T.........................',
+      '..........................................####...........E..',
+      '........................#.#....C..........####......########',
+      '........................#####.################......########',
+      '........................####I.IIIIIIIIIIII####......########',
+      '........................####..............####......########',
+      '........................####..............####......########',
+      '........................####..............####......########',
+      '........................####..............####......########',
+      '........................####..............####......########',
+      '..S.....................####.......T......####......########',
+      '################WWWWWWWW######################WWWWWW########',
+      '################WWWWWWWW######################WWWWWW########',
+      '################WWWWWWWW######################WWWWWW########',
+      '############################################################',
+    ],
+  },
+  {
+    id: '21-3',
+    world: 'castle',
+    name: 'Axe Me Anything',
+    type: 'normal',
+    hint: 'Swinging axes and maces hurt: wait for one to swing away, then hurry under it! Portcullis gates rattle, then SLAM down. Go through while they are up.',
+    // Every hall has something swinging in it, and every doorway has a gate.
+    axes: [
+      { at: [9, 9], swing: 1.25, period: 4 },
+      { at: [19, 9], swing: 1.25, period: 3.5, offset: 1 },
+      { at: [31, 3], kind: 'mace', swing: 1.25, period: 3.5 },
+      { at: [22, 3], swing: 1.25, period: 4, offset: 2 },
+    ],
+    portcullises: [{ at: [32, 10] }, { at: [14, 4] }],
+    // The dumbwaiter is the only way up to the top hall.
+    dumbwaiters: [{ col: 38, from: 11, to: 6 }],
+    boxItems: ['token'],
+    map: [
+      '############################################',
+      '############################################',
+      '#IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII##',
+      '#............###..........................##',
+      '#.........................................##',
+      '#..E.....................................M##',
+      '#####################################I.I####',
+      '#####################################I.I####',
+      '#IIIIIIIIIIIIIIIIIIIIIIIIIIIIII###IIII.IIII#',
+      '#..............................###.........#',
+      '#..........................................#',
+      '#.S................T...............C.......#',
+      '############################################',
+    ],
+  },
+  {
+    id: '21-4',
+    world: 'castle',
+    name: 'Enter the Dragon',
+    type: 'boss',
+    hint: 'Collect the crown jewels, then face the Dragon! Use a catapult to land on him, climb around and WHACK his belly!',
+    boss: 'dragon',
+    // The Dragon flies along the throne room (at R), too high to reach without
+    // a catapult. Beat him for the last crown jewel.
+    arena: { from: [21, 4], to: [48, 13] },
+    catapults: [
+      { at: [24, 13], dir: 'up-right', speed: 1300 },
+      { at: [44, 13], dir: 'up-left', speed: 1300 },
+    ],
+    // One jewel is in the vault behind the portcullis, one up in the gallery
+    // (past the giant axe), and one on the stepping stone in the moat.
+    portcullises: [{ at: [4, 12], height: 2 }],
+    axes: [{ at: [8, 2], length: 5.5, swing: 0.9, period: 4.5 }],
+    dumbwaiters: [{ col: 15, from: 13, to: 8 }],
+    map: [
+      '##################################################',
+      '##################################################',
+      '#...................##############################',
+      '#...................IIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
+      '#...................I............................I',
+      '#...................I............................I',
+      '#...................I............................I',
+      '#..P................I.............R..............I',
+      '###############.....I............................I',
+      '#IIIIIIIIIIIIII.....I............................I',
+      '#...#...............I............................I',
+      '#...#............................................I',
+      '#................................................I',
+      '#.P....S..P.......C............................E.I',
+      '########WWXWW#####################################',
+      '##################################################',
     ],
   },
 ];

@@ -23,7 +23,39 @@ export function clampToRange(anchor, point, maxDist) {
   return { x: anchor.x + (point.x - anchor.x) * t, y: anchor.y + (point.y - anchor.y) * t };
 }
 
-/** True if a circle overlaps any tile for which `test(kind)` is true. */
+/**
+ * Does the level have moving solid bodies right now? A level can carry a list
+ * `bodies` of rectangles { left, top, right, bottom, kind } that are solid
+ * (and maybe sticky) like tiles of that kind, but anywhere, to the pixel: the
+ * castle dragon's body is one (see dragonBoss.js). Most levels have none.
+ */
+function hasBodies(level) {
+  return level.bodies !== undefined && level.bodies !== null && level.bodies.length > 0;
+}
+
+/** True if a circle overlaps any of the level's bodies for which `test(kind)` is true. */
+function bodyTouches(level, p, r, test) {
+  for (const b of level.bodies) {
+    if (!test(b.kind)) {
+      continue;
+    }
+    const cx = Math.max(b.left, Math.min(p.x, b.right));
+    const cy = Math.max(b.top, Math.min(p.y, b.bottom));
+    if ((p.x - cx) ** 2 + (p.y - cy) ** 2 < r * r) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Is point (x, y) inside one of the level's solid bodies? */
+function insideSolidBody(level, x, y) {
+  return level.bodies.some(
+    b => isSolidKind(b.kind) && x > b.left && x < b.right && y > b.top && y < b.bottom
+  );
+}
+
+/** True if a circle overlaps any tile (or body) for which `test(kind)` is true. */
 export function circleTouches(level, p, r, test) {
   const minCol = Math.floor((p.x - r) / TILE);
   const maxCol = Math.floor((p.x + r) / TILE);
@@ -42,7 +74,7 @@ export function circleTouches(level, p, r, test) {
       }
     }
   }
-  return false;
+  return hasBodies(level) && bodyTouches(level, p, r, test);
 }
 
 export function circleHitsSolid(level, p, r) {
@@ -255,14 +287,17 @@ export function segmentSegmentDist(a, b, c, d) {
   );
 }
 
-/** How many pixels of the straight line from `a` to `b` pass through solid tiles. */
+/** How many pixels of the straight line from `a` to `b` pass through solid tiles (or bodies). */
 export function solidLengthBetween(level, a, b, step = 3) {
   const d = dist(a, b);
   const steps = Math.max(1, Math.ceil(d / step));
+  const bodies = hasBodies(level);
   let inside = 0;
   for (let i = 1; i < steps; i++) {
     const t = i / steps;
-    if (isSolidKind(tileAtPoint(level, a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t))) {
+    const x = a.x + (b.x - a.x) * t;
+    const y = a.y + (b.y - a.y) * t;
+    if (isSolidKind(tileAtPoint(level, x, y)) || (bodies && insideSolidBody(level, x, y))) {
       inside++;
     }
   }

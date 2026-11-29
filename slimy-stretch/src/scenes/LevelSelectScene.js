@@ -63,9 +63,14 @@ export default class LevelSelectScene extends Phaser.Scene {
         const unlocked = UNLOCK_ALL || level.index < progress.unlocked;
         const best = progress.best[level.id];
         const bossIcon =
-          { crystal: '💎', machine: '🏭', kingclaw: '👑', boxer: '🥊', bombird: '🍳' }[
-            level.boss
-          ] || '🤖';
+          {
+            crystal: '💎',
+            machine: '🏭',
+            kingclaw: '👑',
+            boxer: '🥊',
+            bombird: '🍳',
+            dragon: '🐉',
+          }[level.boss] || '🤖';
         const label = unlocked ? (level.type === 'boss' ? bossIcon : level.id) : '🔒';
         makeButton(
           this,

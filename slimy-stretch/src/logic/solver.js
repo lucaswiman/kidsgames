@@ -88,6 +88,13 @@ import {
   TAR_REACH,
   touchingTar,
 } from './dino.js';
+import {
+  CATAPULT_ENTER,
+  castleCatapults,
+  castleDrawbridges,
+  setDrawbridge,
+  simulateCatapult,
+} from './castle.js';
 
 const CANNON_ANGLES = 72;
 
@@ -165,8 +172,16 @@ const CANNON_ANGLES = 72;
  * long-neck dinosaurs are floating islands, and tar is a normal sticky spot
  * that, like quicksand, cuts how far you can stretch (it only holds you still
  * for a moment). Stomping dinosaurs are on timers (they stop at each end of
- * their walk), so they're ignored. Boss fights, Mega Slime and Slime Jet are
- * never needed to reach anything.
+ * their walk), so they're ignored. In the castle, catapults that fling you
+ * work like rocket boosters (catapults that throw boulders are on timers, so
+ * they're ignored), a drawbridge on a timer counts as down (you can wait for
+ * it to come down, and to get off it before it swings up), and one worked by
+ * a lever is up until you can touch its lever; then it's down for good (you
+ * never have to pull the lever again). Portcullis gates count as open (you
+ * can wait for them), swinging axes and maces are ignored (you can wait for
+ * them to swing past), moats are just water, and dumbwaiters are elevators.
+ * Boss fights, Mega Slime, Slime Jet and Slime Armor are never needed to
+ * reach anything.
  */
 
 const DIRECTIONS = 32;
@@ -471,6 +486,9 @@ function explore(level, seeds = null) {
       enter: GEYSER_ENTER,
       landing: simulateGeyser(level, g),
     })),
+    ...castleCatapults(level.def)
+      .filter(c => !c.boulder)
+      .map(c => ({ ...c, enter: CATAPULT_ENTER, landing: simulateCatapult(level, c) })),
   ];
   // Zero gravity: letting go of a stretch in the air floats you off.
   const flings = new Map();
@@ -738,7 +756,8 @@ function exploreWithGravity(level) {
  * Haunted furniture is where it starts out, and pop-up windows are open.
  * Toppled towers of toy blocks (`toppled`, in the order they fell) have
  * fallen over. Toasters that have popped (`toasted`) have their toast out,
- * and sinks are full. Secret doors that have been opened (`opened`) are open.
+ * and sinks are full. Secret doors that have been opened (`opened`) are open,
+ * and so are drawbridges whose levers have been pulled (`lowered`).
  */
 function levelView(
   level,
@@ -750,7 +769,8 @@ function levelView(
   toppled = new Set(),
   pecked = new Set(),
   toasted = new Set(),
-  opened = new Set()
+  opened = new Set(),
+  lowered = new Set()
 ) {
   const tiles = level.tiles.map(row => row.map(k => (k === TileKind.LEAFY ? TileKind.EMPTY : k)));
   // The middle of a black hole hurts, and so does an alien plant until a
@@ -835,6 +855,13 @@ function levelView(
       }
     });
   }
+  if (level.def.drawbridges) {
+    castleDrawbridges(level.def).forEach((d, i) => {
+      if (lowered.has(i)) {
+        setDrawbridge(view, d, true);
+      }
+    });
+  }
   return view;
 }
 
@@ -874,6 +901,8 @@ export function solveLevel(level) {
   const toasters = kitchenToasters(level.def);
   const opened = new Set(before.opened);
   const doors = secretDoors(level.def);
+  const lowered = new Set(before.lowered);
+  const bridges = castleDrawbridges(level.def);
   const woodpeckers = (level.def.woodpeckers || []).map(wp => woodpeckerPerches(level, wp)[0]);
   let view;
   let result;
@@ -894,7 +923,8 @@ export function solveLevel(level) {
       toppled,
       pecked,
       toasted,
-      opened
+      opened,
+      lowered
     );
     result = exploreWithGravity(view);
     let changed = false;
@@ -964,6 +994,13 @@ export function solveLevel(level) {
         changed = true;
       }
     });
+    // Pull a lever and its drawbridge comes down.
+    bridges.forEach((d, i) => {
+      if (d.lever && !lowered.has(i) && result.canTouch(d, SWITCH_TOUCH - END_RADIUS)) {
+        lowered.add(i);
+        changed = true;
+      }
+    });
     if (!changed) {
       break;
     }
@@ -997,7 +1034,20 @@ export function solveLevel(level) {
     toasters: toasters.map((_t, i) => toasted.has(i)),
     // Secret doors you can open (with their button or lever).
     doors: doors.map((_d, i) => opened.has(i)),
-    state: { eaten, openColors, powered, woken, withered, toppled, pecked, toasted, opened },
+    // Drawbridges that are down (on a timer, or with their lever pulled).
+    drawbridges: bridges.map((d, i) => !d.lever || lowered.has(i)),
+    state: {
+      eaten,
+      openColors,
+      powered,
+      woken,
+      withered,
+      toppled,
+      pecked,
+      toasted,
+      opened,
+      lowered,
+    },
   };
 }
 

@@ -179,6 +179,17 @@ export const THEMES = {
     fluidTop: 0xbff0ff,
     text: '#ffffff',
   },
+  castle: {
+    skyTop: 0x1e2a5a,
+    skyBottom: 0x8a9ad0,
+    grid: null,
+    wall: 0x8a8a94,
+    wallDark: 0x5a5a66,
+    wallLight: 0xbcbcc8,
+    fluid: 0x2a6a8a,
+    fluidTop: 0x9ad0e0,
+    text: '#ffffff',
+  },
   dino: {
     skyTop: 0xe9805a,
     skyBottom: 0xffd99a,
@@ -371,6 +382,8 @@ export function drawBackdrop(scene, level, theme, themeName) {
     drawPyramidBackdrop(g, level);
   } else if (themeName === 'dino') {
     drawDinoBackdrop(g, level);
+  } else if (themeName === 'castle') {
+    drawCastleBackdrop(g, level);
   } else if (themeName === 'canyon') {
     // Far-away flat-topped mesas.
     g.fillStyle(0xb85a36, 0.35);
@@ -1567,6 +1580,233 @@ function drawMossyLog(g, level, col, row, x, y) {
   }
 }
 
+/** Is a castle level indoors (its whole top row is wall)? Otherwise it's outside, under the sky. */
+export function castleIndoors(level) {
+  return level.def.map[0].split('').every(ch => ch === '#' || ch === 'I');
+}
+
+/** A banner (or tapestry) hanging from (x, y): a coloured cloth with a gold emblem. */
+function drawBanner(g, x, y, w, h, color, alpha, k) {
+  g.fillStyle(0x6a4a24, alpha);
+  g.fillRect(x - w / 2 - 6, y - 4, w + 12, 6);
+  g.fillStyle(color, alpha);
+  g.fillPoints(
+    [
+      { x: x - w / 2, y },
+      { x: x + w / 2, y },
+      { x: x + w / 2, y: y + h },
+      { x, y: y + h - 18 },
+      { x: x - w / 2, y: y + h },
+    ],
+    true
+  );
+  g.lineStyle(3, 0xffcc33, alpha);
+  g.lineBetween(x - w / 2 + 4, y + 4, x - w / 2 + 4, y + h - 6);
+  g.lineBetween(x + w / 2 - 4, y + 4, x + w / 2 - 4, y + h - 6);
+  // The emblem: a crown, a star or a little dragon-ish swirl.
+  g.fillStyle(0xffcc33, alpha);
+  const cy = y + h * 0.4;
+  if (k % 3 === 0) {
+    g.fillRect(x - 12, cy, 24, 8);
+    g.fillTriangle(x - 12, cy, x - 12, cy - 12, x - 4, cy);
+    g.fillTriangle(x - 5, cy, x, cy - 14, x + 5, cy);
+    g.fillTriangle(x + 4, cy, x + 12, cy - 12, x + 12, cy);
+  } else if (k % 3 === 1) {
+    for (let i = 0; i < 5; i++) {
+      const a = -Math.PI / 2 + (i / 5) * Math.PI * 2;
+      g.fillTriangle(
+        x,
+        cy,
+        x + Math.cos(a) * 14,
+        cy + Math.sin(a) * 14,
+        x + Math.cos(a + 0.6) * 6,
+        cy + Math.sin(a + 0.6) * 6
+      );
+      g.fillTriangle(
+        x,
+        cy,
+        x + Math.cos(a) * 14,
+        cy + Math.sin(a) * 14,
+        x + Math.cos(a - 0.6) * 6,
+        cy + Math.sin(a - 0.6) * 6
+      );
+    }
+  } else {
+    g.fillCircle(x, cy, 9);
+    g.fillStyle(color, alpha);
+    g.fillCircle(x + 3, cy - 2, 5);
+  }
+}
+
+/**
+ * The Castle's backdrop. Outside: an evening sky with hills and the towers of
+ * the castle far away, flags flying. Inside: big grey stone blocks, tall
+ * arched windows, and banners hanging on the walls; the Dragon's throne room
+ * has a golden throne (and a pile of his treasure) at the back.
+ */
+function drawCastleBackdrop(g, level) {
+  const w = level.pixelWidth;
+  const h = level.pixelHeight;
+  const flags = [0xc83030, 0x3050c0, 0xe0b030];
+  if (!castleIndoors(level)) {
+    // A rising moon, rolling hills and far-away towers.
+    g.fillStyle(0xfff4d0, 0.85);
+    g.fillCircle(w * 0.8, 90, 36);
+    g.fillStyle(0x4a6a8a, 0.5);
+    for (let x = -200; x < w + 200; x += 260) {
+      g.fillEllipse(x + 130, h - 30, 420, 160 + hash(x, 3) * 80);
+    }
+    for (let x = 120, k = 0; x < w; x += 420, k++) {
+      const th = 200 + hash(x, 4) * 120;
+      const tw = 60 + hash(x, 5) * 30;
+      g.fillStyle(0x5a6488, 0.7);
+      g.fillRect(x - tw / 2, h - th, tw, th);
+      for (let i = 0; i < 4; i++) {
+        g.fillRect(x - tw / 2 + i * (tw / 3.5), h - th - 14, tw / 7, 14);
+      }
+      // A pointy roof and a flag.
+      g.fillStyle(0x3a4468, 0.75);
+      g.fillTriangle(x - tw / 2 - 8, h - th - 14, x + tw / 2 + 8, h - th - 14, x, h - th - 80);
+      g.lineStyle(2, 0x2a2a3a, 0.8);
+      g.lineBetween(x, h - th - 80, x, h - th - 110);
+      g.fillStyle(flags[k % 3], 0.8);
+      g.fillTriangle(x, h - th - 110, x + 26, h - th - 102, x, h - th - 94);
+      // Little lit windows.
+      g.fillStyle(0xffd070, 0.6);
+      g.fillRect(x - 5, h - th + 40, 10, 16);
+      g.fillRect(x - 5, h - th + 100, 10, 16);
+    }
+    return;
+  }
+  // Big stone blocks.
+  const bw = TILE * 2;
+  const bh = TILE;
+  for (let y = 0, r = 0; y < h; y += bh, r++) {
+    for (let x = r % 2 ? -bw / 2 : 0; x < w; x += bw) {
+      g.fillStyle(hash(x, y) > 0.5 ? 0x45465a : 0x404154, 1);
+      g.fillRect(x + 2, y + 2, bw - 4, bh - 4);
+    }
+  }
+  // Tall arched windows, moonlight streaming in.
+  for (let x = TILE * 6, k = 0; x < w; x += TILE * 13, k++) {
+    const top = TILE * 2.5;
+    const wh = Math.min(TILE * 4, h - top - TILE * 3);
+    g.fillStyle(0x1a2050, 1);
+    g.fillRect(x - 28, top, 56, wh);
+    g.fillCircle(x, top, 28);
+    // Stained glass.
+    const glass = [0xc83030, 0x3050c0, 0xe0b030, 0x30a050];
+    for (let i = 0; i < 4; i++) {
+      g.fillStyle(glass[(i + k) % 4], 0.55);
+      g.fillRect(x - 24 + (i % 2) * 24, top + Math.floor(i / 2) * (wh / 2), 24, wh / 2 - 2);
+    }
+    g.lineStyle(4, 0x2a2a34, 1);
+    g.lineBetween(x, top - 28, x, top + wh);
+    g.lineBetween(x - 28, top + wh / 2, x + 28, top + wh / 2);
+    g.fillStyle(0xd0e0ff, 0.06);
+    g.fillTriangle(x - 28, top + wh, x + 28, top + wh, x + 90, h);
+    g.fillTriangle(x - 28, top + wh, x + 90, h, x + 10, h);
+  }
+  // Banners on the walls.
+  for (let x = TILE * 2.5, k = 0; x < w; x += TILE * 6.5, k++) {
+    // (Not in front of a window.)
+    const fromWindow = (((x - TILE * 6) % (TILE * 13)) + TILE * 13) % (TILE * 13);
+    if (fromWindow < TILE * 2 || fromWindow > TILE * 11) {
+      continue;
+    }
+    drawBanner(g, x, TILE * 1.6, 40, TILE * 3, flags[k % 3], 0.85, k);
+  }
+  // The Dragon's throne room: his throne, and the treasure he's been hoarding.
+  if (level.def.boss === 'dragon' && level.def.arena) {
+    const [c0, c1] = [level.def.arena.from[0], level.def.arena.to[0]].sort((a, b) => a - b);
+    const floor = (Math.max(level.def.arena.from[1], level.def.arena.to[1]) + 1) * TILE;
+    const cx = ((c0 + c1 + 1) / 2) * TILE;
+    g.fillStyle(0x8a1a2a, 0.9);
+    g.fillRect(cx - 90, floor - 6, 180, 6);
+    g.fillStyle(0xc89a2a, 1);
+    g.fillRect(cx - 40, floor - 150, 80, 150);
+    g.fillStyle(0xe8c050, 1);
+    g.fillRect(cx - 32, floor - 140, 64, 70);
+    g.fillStyle(0xa01a2a, 1);
+    g.fillRect(cx - 26, floor - 132, 52, 60);
+    g.fillStyle(0xc89a2a, 1);
+    g.fillRect(cx - 50, floor - 70, 100, 22);
+    g.fillTriangle(cx - 40, floor - 150, cx - 20, floor - 150, cx - 30, floor - 175);
+    g.fillTriangle(cx + 20, floor - 150, cx + 40, floor - 150, cx + 30, floor - 175);
+    g.fillTriangle(cx - 10, floor - 150, cx + 10, floor - 150, cx, floor - 185);
+    for (const side of [-1, 1]) {
+      const px = cx + side * TILE * 6;
+      g.fillStyle(0xc89a2a, 0.85);
+      g.fillEllipse(px, floor - 4, TILE * 3, TILE * 1.3);
+      g.fillStyle(0xffd860, 0.9);
+      for (let i = 0; i < 7; i++) {
+        g.fillCircle(px - 40 + i * 13, floor - 12 - hash(i, side + 5) * 16, 6);
+      }
+    }
+  }
+}
+
+/**
+ * The Castle's walls: big grey stone bricks with mortar between them (and a
+ * mossy top, outside under the sky).
+ */
+function drawCastleStone(g, level, col, row, x, y, openUp) {
+  g.fillStyle(0x6a6a74, 1);
+  g.fillRect(x, y, TILE, TILE);
+  const shade = [0x8a8a94, 0x82828e, 0x92929c];
+  for (let r = 0; r < 2; r++) {
+    const offset = (row * 2 + r) % 2 ? TILE / 2 : 0;
+    for (let k = -1; k < 2; k++) {
+      const bx = x + offset + k * (TILE / 1);
+      const left = Math.max(x, bx + 2);
+      const right = Math.min(x + TILE, bx + TILE - 2);
+      if (right <= left) {
+        continue;
+      }
+      g.fillStyle(shade[Math.floor(hash(col * 3 + k, row * 2 + r) * 3)], 1);
+      g.fillRect(left, y + r * 24 + 2, right - left, 20);
+    }
+  }
+  if (hash(col + 3, row) > 0.8) {
+    g.lineStyle(2, 0x55555f, 0.8);
+    g.lineBetween(x + 10, y + 6, x + 18, y + 16);
+    g.lineBetween(x + 18, y + 16, x + 14, y + 22);
+  }
+  if (openUp) {
+    g.fillStyle(0xa8a8b4, 1);
+    g.fillRect(x, y, TILE, 5);
+    if (!castleIndoors(level) && hash(col, row + 9) > 0.55) {
+      g.fillStyle(0x4a8a3a, 0.9);
+      g.fillEllipse(x + 10 + hash(col, row) * 28, y + 3, 16, 6);
+    }
+  }
+}
+
+/** Slippery walls in the castle are polished marble. */
+function drawMarble(g, level, col, row, x, y) {
+  g.fillStyle(0xe8e2ea, 1);
+  g.fillRect(x, y, TILE, TILE);
+  g.lineStyle(2, 0xb0a8c0, 0.8);
+  const a = hash(col, row);
+  g.lineBetween(x, y + 10 + a * 20, x + TILE * 0.6, y + 4 + a * 30);
+  g.lineBetween(x + TILE * 0.6, y + 4 + a * 30, x + TILE, y + 20 + a * 20);
+  g.lineStyle(3, 0xffffff, 0.8);
+  g.lineBetween(x + 8, y + TILE - 12, x + 20, y + 8);
+  g.lineStyle(1, 0xa098b0, 1);
+  g.strokeRect(x + 0.5, y + 0.5, TILE - 1, TILE - 1);
+}
+
+/** One-way platforms in the castle are wooden beams. */
+function drawBeam(g, level, col, row, x, y) {
+  g.fillStyle(0x7a4e26, 1);
+  g.fillRect(x, y + 1, TILE, 13);
+  g.fillStyle(0xa87040, 1);
+  g.fillRect(x, y + 2, TILE, 3);
+  g.fillStyle(0x4a4e58, 1);
+  g.fillCircle(x + 8, y + 8, 2.5);
+  g.fillCircle(x + TILE - 8, y + 8, 2.5);
+}
+
 /** A few letters for giant alphabet blocks, as strokes in a 1 by 1 box. */
 const TOY_LETTERS = {
   A: [
@@ -1750,6 +1990,8 @@ export function drawTiles(scene, level, theme, themeName) {
           drawPolishedStone(g, level, col, row, x, y);
         } else if (themeName === 'dino') {
           drawObsidian(g, level, col, row, x, y);
+        } else if (themeName === 'castle') {
+          drawMarble(g, level, col, row, x, y);
         } else if (themeName === 'computer') {
           // Slippery glass, like a screen.
           g.fillStyle(0x0a2a4a, 0.45);
@@ -1766,6 +2008,8 @@ export function drawTiles(scene, level, theme, themeName) {
           drawKitchenShelf(g, level, col, row, x, y);
         } else if (themeName === 'dino') {
           drawMossyLog(g, level, col, row, x, y);
+        } else if (themeName === 'castle') {
+          drawBeam(g, level, col, row, x, y);
         } else {
           drawPlatform(g, x, y);
         }
@@ -2014,6 +2258,8 @@ function drawWall(g, level, theme, themeName, col, row, x, y) {
     drawSandstone(g, level, col, row, x, y);
   } else if (themeName === 'dino') {
     drawCliffRock(g, level, col, row, x, y, openUp);
+  } else if (themeName === 'castle') {
+    drawCastleStone(g, level, col, row, x, y, openUp);
   } else if (themeName === 'forest') {
     // Rich brown earth with pebbles and roots, and grass and little flowers on top.
     if (hash(col, row) > 0.6) {

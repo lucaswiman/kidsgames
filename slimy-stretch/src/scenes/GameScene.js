@@ -57,6 +57,9 @@ import { ForestStuff } from '../logic/forest.js';
 import { KitchenStuff } from '../logic/kitchen.js';
 import { PyramidStuff } from '../logic/pyramid.js';
 import { DinoStuff } from '../logic/dino.js';
+import { CastleStuff } from '../logic/castle.js';
+import { DragonBoss } from '../logic/dragonBoss.js';
+import { SlimeArmor } from '../logic/slimeArmor.js';
 import { BombirdBoss } from '../logic/bombirdBoss.js';
 import { SlimeJet } from '../logic/slimeJet.js';
 import { MegaSlime, parkSlime, shrinkBack, smashBlock, smashEnemies } from '../logic/megaSlime.js';
@@ -66,6 +69,7 @@ import { drawScale, reachScale, REGULAR, SlimePieces } from '../logic/sizes.js';
 import {
   hasCaveRewards,
   hasMegaSlime,
+  hasSlimeArmor,
   hasSlimeJet,
   hasSplit,
   hasSuperStretch,
@@ -129,6 +133,14 @@ import {
 } from '../render/pyramidView.js';
 import { drawDinoBehind, drawDinoOver, drawDinoTiles } from '../render/dinoView.js';
 import {
+  castleTorchSpots,
+  drawCastleBehind,
+  drawCastleOver,
+  drawCastleTiles,
+  drawDragon,
+  drawSlimeArmor,
+} from '../render/castleView.js';
+import {
   makeButton,
   makeHoldButton,
   makeIconButton,
@@ -157,6 +169,7 @@ const PRIZES = {
   forest: { texture: 'honey', name: 'honey jar', label: 'Honey' },
   kitchen: { texture: 'goldenegg', name: 'golden egg', label: 'Eggs' },
   dino: { texture: 'amber', name: 'amber chunk', label: 'Amber' },
+  castle: { texture: 'jewel', name: 'crown jewel', label: 'Jewels' },
 };
 
 export default class GameScene extends Phaser.Scene {
@@ -196,6 +209,9 @@ export default class GameScene extends Phaser.Scene {
     // Torches on the walls and torch fire are just in the pyramid.
     this.pyramid.decor = this.themeName === 'pyramid';
     this.dino = new DinoStuff(this.level);
+    this.castle = new CastleStuff(this.level);
+    // Torches on the walls are just in the castle.
+    this.castle.torches = this.themeName === 'castle' ? castleTorchSpots(this.level) : [];
     this.isBoss = this.def.type === 'boss';
 
     drawBackground(this, this.theme);
@@ -256,16 +272,18 @@ export default class GameScene extends Phaser.Scene {
     this.boxer =
       this.isBoss && this.def.boss === 'boxer' ? new BoxerBoss(this.level, this.canyon) : null;
     this.bombird = this.isBoss && this.def.boss === 'bombird' ? new BombirdBoss(this.level) : null;
+    this.dragon = this.isBoss && this.def.boss === 'dragon' ? new DragonBoss(this.level) : null;
     this.boss =
       this.isBoss &&
       !this.crystal &&
       !this.bigMachine &&
       !this.kingClaw &&
       !this.boxer &&
-      !this.bombird
+      !this.bombird &&
+      !this.dragon
         ? new Boss(this.level)
         : null;
-    if ((this.boxer || this.bombird) && this.level.exit) {
+    if ((this.boxer || this.bombird || this.dragon) && this.level.exit) {
       this.addCrateCore();
     }
     // Split (the reward for beating the big machine): getting hurt splits the
@@ -290,6 +308,10 @@ export default class GameScene extends Phaser.Scene {
     this.jet = new SlimeJet();
     this.jetHeld = { left: false, right: false, up: false };
     this.jetSprayTimer = 0;
+    // Slime Armor (the reward for beating the Dragon): blocks one hit each life.
+    this.hasArmor = UNLOCK_ALL || hasSlimeArmor(loadProgress());
+    this.armor = new SlimeArmor(this.hasArmor);
+    this.armorGfx = this.add.graphics().setDepth(10.5);
     this.blasts = [];
     this.createDarkness();
     this.bombSprites = new Map();
@@ -442,6 +464,14 @@ export default class GameScene extends Phaser.Scene {
       this.showJetControls(false);
     }
 
+    if (this.hasArmor) {
+      // 🛡️ while you're wearing Slime Armor.
+      this.armorHud = this.add
+        .text(20, 86, '🛡️', textStyle(26, '#9adcff'))
+        .setScrollFactor(0)
+        .setDepth(200);
+    }
+
     if (this.isBoss) {
       this.bossBar = this.add.graphics().setScrollFactor(0).setDepth(200);
       this.add
@@ -466,6 +496,9 @@ export default class GameScene extends Phaser.Scene {
     }
     if (this.bombird) {
       return 'THE FRIED BOMBIRD';
+    }
+    if (this.dragon) {
+      return 'THE DRAGON';
     }
     return this.kingClaw ? 'KING CLAW' : 'ROBOT';
   }
@@ -885,7 +918,8 @@ export default class GameScene extends Phaser.Scene {
       this.robots.riding ||
       this.robots.inArm !== null ||
       this.pyramid.inMummy !== null ||
-      this.dino.onFern !== null;
+      this.dino.onFern !== null ||
+      this.castle.loaded !== null;
     if (this.pieces.count < 2 || this.slime.heldEnd || this.sky.ride || carried) {
       return;
     }
@@ -948,6 +982,7 @@ export default class GameScene extends Phaser.Scene {
       const kitchenHit = this.kitchen.update(dt, this.slime, this.time_);
       const pyramidHit = this.pyramid.update(dt, this.slime, this.time_);
       const dinoHit = this.dino.update(dt, this.slime, this.time_);
+      const castleHit = this.castle.update(dt, this.slime, this.time_);
       this.superStretch.update(dt, this.level, this.slime);
       this.updateSuperButton();
       this.updateMegaButton();
@@ -968,6 +1003,7 @@ export default class GameScene extends Phaser.Scene {
       this.playKitchenSounds(kitchenHit);
       this.playPyramidSounds(pyramidHit);
       this.playDinoSounds(dinoHit);
+      this.playCastleSounds(castleHit);
       this.updateBigMachine(dt);
       this.playIslandSounds();
       this.playJungleSounds();
@@ -980,11 +1016,12 @@ export default class GameScene extends Phaser.Scene {
       this.updateKingClaw(dt);
       this.updateBoxer(dt);
       this.updateBombird(dt);
+      this.updateDragon(dt);
       this.checkPickups();
       this.checkExit(dt);
       const hazard = findHazard(this.level, this.slime, this.lasers, this.time_, this.chaser);
       // Mega Slime is invincible: only water (and the like) or falling out of the world get it.
-      const hurt = this.mega.active
+      let hurt = this.mega.active
         ? this.megaHurt
         : hazard ||
           canyonHit ||
@@ -1003,7 +1040,19 @@ export default class GameScene extends Phaser.Scene {
           kitchenHit ||
           pyramidHit ||
           dinoHit ||
+          castleHit ||
           this.bossHurtSlime;
+      this.armor.tick(dt);
+      if (hurt && !this.mega.active && canyonHit !== 'boulder' && this.status === 'playing') {
+        // Slime Armor blocks a hit (or the blink just after it broke ignores one).
+        const kind = hazard || (typeof hurt === 'string' ? hurt : 'hit');
+        if (this.armor.ignores(kind)) {
+          hurt = null;
+        } else if (this.armor.blocks(kind)) {
+          this.breakArmor(kind);
+          hurt = null;
+        }
+      }
       if (hurt && this.jet.active && this.status === 'playing') {
         // Getting hurt stops Slime Jet.
         this.jet.end(this.level, this.slime);
@@ -1190,6 +1239,17 @@ export default class GameScene extends Phaser.Scene {
         big ? 'GULP! You ate the old you. DOUBLE SIZE! 💪' : 'GULP! You ate the old you!',
         2200
       );
+    }
+    if (
+      this.dragon &&
+      this.tongue.state === 'out' &&
+      this.dragon.eatPlate(this.tongue.tip, TONGUE_RADIUS)
+    ) {
+      // Gobbled up the Dragon's chest plate: his belly is open to a whack!
+      this.tongue.release();
+      sfx.chomp();
+      sfx.gulp();
+      this.showBanner('GULP! You ate his chest plate! Now WHACK his belly!', 2200);
     }
     if (this.boxer && this.tongue.state === 'out') {
       if (this.boxer.eatCrate(this.tongue.tip)) {
@@ -1769,6 +1829,50 @@ export default class GameScene extends Phaser.Scene {
     this.hurtPiece(this.pieces.active);
   }
 
+  /**
+   * Slime Armor blocked a hit of this `kind`: it breaks off, and you blink for
+   * a moment. In water (or quicksand) you pop back out at your last safe spot.
+   */
+  breakArmor(kind) {
+    const what = this.armor.hit(kind);
+    this.armor.takeEvents();
+    sfx.armorBreak();
+    this.cameras.main.shake(150, 0.008);
+    const c = this.slime.center;
+    const shards = this.add.particles(c.x, c.y, 'drop', {
+      speed: { min: 120, max: 320 },
+      angle: { min: 0, max: 360 },
+      gravityY: 600,
+      lifespan: 700,
+      scale: { start: 0.8, end: 0.2 },
+      alpha: { start: 0.9, end: 0 },
+      tint: 0x9adcff,
+      emitting: false,
+    });
+    shards.setDepth(11);
+    shards.explode(18);
+    this.time.delayedCall(800, () => shards.destroy());
+    if (this.armorHud) {
+      this.armorHud.setVisible(false);
+    }
+    if (what === 'popBack') {
+      if (this.jet.active) {
+        this.jet.end(this.level, null);
+        this.endJet(false);
+      }
+      this.activePointer = null;
+      this.pumping = false;
+      const [spot] = this.pieces.active.trail.splitSpots(this.checkpoint || this.level.start);
+      this.slime.spawn(spot);
+    }
+    if (this.kingClaw && this.kingClaw.sendBack) {
+      // After a chomp, King Claw still spits you back out at the start.
+      this.kingClaw.sendBack = false;
+      this.slime.spawn(this.level.start);
+    }
+    this.showBanner('CLANG! Your Slime Armor saved you! 🛡️', 1800);
+  }
+
   /** One piece of slime got hurt: it splits in two, or (if it's a half) it's gone. */
   hurtPiece(piece) {
     const was = piece.size;
@@ -1796,7 +1900,8 @@ export default class GameScene extends Phaser.Scene {
   updateSplit(dt, safe) {
     this.safeTime = Math.max(0, this.safeTime - dt);
     const pieces = this.pieces;
-    if (this.hasSplit) {
+    // (Slime Armor also needs to know where you were safe, to pop you back out of water.)
+    if (this.hasSplit || this.hasArmor) {
       pieces.record(dt, p => (p === pieces.active ? safe : !this.pieceHurt(p.slime)));
     }
     for (const piece of pieces.others) {
@@ -2472,6 +2577,149 @@ export default class GameScene extends Phaser.Scene {
     }
   }
 
+  updateDragon(dt) {
+    const boss = this.dragon;
+    if (!boss) {
+      return;
+    }
+    const hurt = boss.update(dt, this.slime);
+    if (hurt) {
+      this.bossHurtSlime = hurt;
+    }
+    for (const e of boss.takeEvents()) {
+      if (e === 'wake') {
+        sfx.dragonRoar();
+        this.cameras.main.shake(400, 0.01);
+        this.showBanner(
+          "It's THE DRAGON! Use a catapult to land on him, then WHACK his belly!",
+          2800
+        );
+      } else if (e === 'inhale') {
+        sfx.dragonInhale();
+        this.hintOnce(
+          'inhale',
+          "He's taking a deep breath... FIRE is coming! Get out from under him!",
+          2200
+        );
+      } else if (e === 'fire') {
+        sfx.dragonFire();
+      } else if (e === 'roar') {
+        sfx.dragonRoar();
+        this.cameras.main.shake(250, 0.006);
+        this.hintOnce('roar', 'ROAR! He wants to EAT you: move away from the red target!', 2200);
+      } else if (e === 'swoop') {
+        sfx.whoosh();
+      } else if (e === 'chomp') {
+        sfx.dragonChomp();
+      } else if (e === 'hit') {
+        // The finger that was dragging doesn't count any more.
+        this.activePointer = null;
+        sfx.robotHurt();
+        sfx.dragonRoar();
+        this.cameras.main.shake(400, 0.012);
+        if (boss.hp === 2) {
+          this.showBanner('WHACK! He shook you off... now he SWOOPS down to eat you, too!', 2600);
+        } else if (boss.hp === 1) {
+          this.showBanner(
+            'WHACK! Now he has a chest plate! Eat it with your tongue 👅, then whack his belly!',
+            3000
+          );
+        }
+      } else if (e === 'recover') {
+        sfx.whoosh();
+      } else if (e === 'plateEaten') {
+        sfx.powerUp();
+      } else if (e === 'defeated') {
+        sfx.explode();
+        this.cameras.main.shake(500, 0.015);
+        this.dropDragonPrize();
+        this.showBanner('You beat the Dragon! Grab the crown jewel he dropped!', 2800);
+      } else if (e === 'crash') {
+        sfx.stoneThud();
+        this.cameras.main.shake(300, 0.01);
+      }
+    }
+  }
+
+  /** The Dragon drops the last crown jewel of his level: it can be picked up now. */
+  dropDragonPrize() {
+    const core = this.crateCore;
+    const prize = this.dragon.prize;
+    if (!core || core.taken || !prize) {
+      return;
+    }
+    core.x = prize.x;
+    core.y = prize.y;
+    core.sprite.setPosition(prize.x, prize.y).setVisible(true);
+    delete core.inBox;
+    this.tweens.add({
+      targets: core.sprite,
+      y: prize.y - 6,
+      yoyo: true,
+      repeat: -1,
+      duration: 800,
+    });
+  }
+
+  /** Sounds and hints for the Castle. `hurt` says what hurt you, if anything did. */
+  playCastleSounds(hurt) {
+    const cam = this.cameras.main;
+    const near = e => Math.abs(e.x - cam.midPoint.x) < GAME_WIDTH * 0.7;
+    if (hurt === 'drawbridge') {
+      this.hintOnce('bridgeHurt', 'OUCH! Get off a drawbridge when its chains rattle!', 2200);
+    } else if (hurt === 'portcullis') {
+      this.hintOnce(
+        'gateHurt',
+        'CLANG! Go through a gate while it is up, not when it rattles!',
+        2200
+      );
+    } else if (hurt === 'axe') {
+      this.hintOnce('axeHurt', 'Wait for the axe to swing away, then hurry under it!', 2200);
+    } else if (hurt === 'boulder') {
+      this.hintOnce('boulderHurt', 'BONK! When a catapult cranks back, a boulder is coming!', 2200);
+    }
+    for (const e of this.castle.takeEvents()) {
+      if (e.type === 'load') {
+        // The finger that was dragging doesn't count any more.
+        this.activePointer = null;
+        sfx.catapultCreak();
+      } else if (e.type === 'fling') {
+        sfx.catapultThwack();
+        this.hintOnce('catapult', 'WHOOSH! Catapults fling you across the room.', 2000);
+      } else if (e.type === 'throw' && near(e)) {
+        sfx.catapultThwack();
+      } else if (e.type === 'crank' && near(e)) {
+        sfx.catapultCreak();
+        this.hintOnce('crank', 'That catapult is cranking back: a boulder is coming!', 2000);
+      } else if (e.type === 'smash' && near(e)) {
+        sfx.boulderSmash();
+        cam.shake(120, 0.004);
+      } else if ((e.type === 'bridgeWarn' || e.type === 'gateWarn') && near(e)) {
+        sfx.chainRattle();
+        if (e.type === 'bridgeWarn') {
+          this.hintOnce('bridgeWarn', 'Rattle rattle! That drawbridge is about to swing UP!', 2000);
+        } else {
+          this.hintOnce('gateWarn', 'Rattle rattle! That gate is about to SLAM down!', 2000);
+        }
+      } else if ((e.type === 'bridgeUp' || e.type === 'bridgeDown') && near(e)) {
+        sfx.bridgeBoom();
+      } else if (e.type === 'gateSlam' && near(e)) {
+        sfx.gateClang();
+        cam.shake(120, 0.005);
+      } else if (e.type === 'gateRise' && near(e)) {
+        sfx.chainRattle();
+      } else if (e.type === 'lever') {
+        sfx.leverClunk();
+      } else if (e.type === 'whoosh') {
+        const d = Math.hypot(e.x - this.slime.center.x, e.y - this.slime.center.y);
+        const k = Math.max(0, 1 - d / (GAME_WIDTH * 0.5));
+        if (k > 0) {
+          sfx.axeWhoosh(k);
+        }
+      }
+    }
+  }
+
   /** The Fried Bombird lays the last golden egg of its level: it can be picked up now. */
   dropBombirdPrize() {
     const core = this.crateCore;
@@ -2778,7 +3026,13 @@ export default class GameScene extends Phaser.Scene {
     this.time.delayedCall(1100, () => {
       drops.destroy();
       const boss =
-        this.boss || this.crystal || this.bigMachine || this.kingClaw || this.boxer || this.bombird;
+        this.boss ||
+        this.crystal ||
+        this.bigMachine ||
+        this.kingClaw ||
+        this.boxer ||
+        this.bombird ||
+        this.dragon;
       if (boss) {
         // Each hit on a boss is a checkpoint: it keeps its damage.
         boss.resetAfterSlimeDeath();
@@ -2790,7 +3044,9 @@ export default class GameScene extends Phaser.Scene {
               ? 'Boxer Bot'
               : this.bombird
                 ? 'The Fried Bombird'
-                : 'The robot';
+                : this.dragon
+                  ? 'The Dragon'
+                  : 'The robot';
           this.showBanner(`${who} still has ${hp} hit${hp > 1 ? 's' : ''} left!`, 2000);
         }
       }
@@ -2814,6 +3070,15 @@ export default class GameScene extends Phaser.Scene {
     this.kitchen.resetAfterDeath();
     this.pyramid.resetAfterDeath();
     this.dino.resetAfterDeath();
+    this.castle.resetAfterDeath();
+    // Slime Armor comes back with a new life.
+    this.armor.restore();
+    if (this.armor.takeEvents().includes('restore')) {
+      sfx.armorOn();
+    }
+    if (this.armorHud) {
+      this.armorHud.setVisible(this.armor.worn);
+    }
     this.superStretch.cancel();
     this.superArmed = false;
     if (this.superButton) {
@@ -2875,6 +3140,9 @@ export default class GameScene extends Phaser.Scene {
     if (this.bombird) {
       progress.slimeJet = true;
     }
+    if (this.dragon) {
+      progress.slimeArmor = true;
+    }
     saveProgress(progress);
     this.showWinPanel({ tokens, score, isBest, best: progress.best[this.def.id].score });
   }
@@ -2901,9 +3169,11 @@ export default class GameScene extends Phaser.Scene {
             ? 'You beat Boxer Bot!'
             : this.bombird
               ? 'You beat the Fried Bombird!'
-              : this.boss
-                ? 'You beat the robot!'
-                : 'Level Complete!';
+              : this.dragon
+                ? 'You beat the Dragon!'
+                : this.boss
+                  ? 'You beat the robot!'
+                  : 'Level Complete!';
     const lines = [];
     if (this.tokenTotal()) {
       lines.push(`Tokens: ${tokens} / ${this.tokenTotal()}`);
@@ -2916,8 +3186,9 @@ export default class GameScene extends Phaser.Scene {
         .text(cx, cy - 170, title, textStyle(title.length > 24 ? 42 : 52, '#7dff7a'))
         .setOrigin(0.5)
     );
-    const reward = this.boss || this.crystal || this.bigMachine || this.kingClaw || this.boxer;
-    if (isLast && (reward || this.bombird)) {
+    const reward =
+      this.boss || this.crystal || this.bigMachine || this.kingClaw || this.boxer || this.bombird;
+    if (isLast && (reward || this.dragon)) {
       // The very last level (with a reward to show, too).
       fixed(
         this.add
@@ -2983,6 +3254,22 @@ export default class GameScene extends Phaser.Scene {
             cx,
             cy + 104,
             'Tap 🚀 to fly for 10 seconds, with GIANT slime shots.',
+            textStyle(22, '#ffffff')
+          )
+          .setOrigin(0.5)
+      );
+    } else if (this.dragon) {
+      fixed(
+        this.add
+          .text(cx, cy + 70, 'You got SLIME ARMOR! 🛡️', textStyle(30, '#9adcff'))
+          .setOrigin(0.5)
+      );
+      fixed(
+        this.add
+          .text(
+            cx,
+            cy + 104,
+            'It blocks one hit, and comes back every life.',
             textStyle(22, '#ffffff')
           )
           .setOrigin(0.5)
@@ -3060,6 +3347,7 @@ export default class GameScene extends Phaser.Scene {
     drawKitchenTiles(this.dynGfx, this.kitchen, this.clock);
     drawPyramidTiles(this.dynGfx, this.pyramid, this.sky);
     drawDinoTiles(this.dynGfx, this.dino, this.sky, this.clock);
+    drawCastleTiles(this.dynGfx, this.castle, this.clock);
     if (this.kingClaw) {
       drawIcedWalls(this.dynGfx, this.kingClaw);
     }
@@ -3080,6 +3368,7 @@ export default class GameScene extends Phaser.Scene {
     drawKitchenBehind(fx, this.kitchen, this.clock);
     drawPyramidBehind(fx, this.pyramid, this.clock);
     drawDinoBehind(fx, this.dino, this.clock);
+    drawCastleBehind(fx, this.castle, this.clock);
     drawSlimeJet(fx, this.jet, this.clock);
     this.drawLasers(fx);
     this.drawGates(fx);
@@ -3108,6 +3397,10 @@ export default class GameScene extends Phaser.Scene {
     drawKitchenOver(over, this.kitchen, this.clock);
     drawPyramidOver(over, this.pyramid, this.clock);
     drawDinoOver(over, this.dino, this.clock, this.slime);
+    drawCastleOver(over, this.castle, this.clock);
+    if (this.dragon) {
+      drawDragon(over, this.dragon, this.clock, this.bossBar);
+    }
     if (this.bombird) {
       drawBombird(over, this.bombird, this.clock, this.bossBar);
     }
@@ -3142,8 +3435,9 @@ export default class GameScene extends Phaser.Scene {
       this.mega.active;
     if (visible.includes(this.status)) {
       const blobs = this.shots.size(this.island.lost);
-      // A fresh piece blinks while nothing can hurt it.
-      const blink = this.safeTime > 0 && Math.floor(this.clock * 12) % 2 === 0;
+      // A fresh piece (or one whose armor just broke) blinks while nothing can hurt it.
+      const blink =
+        (this.safeTime > 0 || this.armor.protecting) && Math.floor(this.clock * 12) % 2 === 0;
       for (const piece of this.pieces.list) {
         const s = piece.slime;
         const view = this.viewOf(s);
@@ -3164,6 +3458,17 @@ export default class GameScene extends Phaser.Scene {
         const view = this.viewOf(copy.slime);
         view.draw(copy.slime, dt, this.slime.center, drawScale(copy.size), false, true);
       }
+    }
+    this.armorGfx.clear();
+    const armored = this.armor.worn && visible.includes(this.status) && !hidden;
+    if (armored) {
+      const blobs = this.shots.size(this.island.lost);
+      drawSlimeArmor(
+        this.armorGfx,
+        this.slime,
+        blobs * drawScale(this.pieces.active.size),
+        this.clock
+      );
     }
     drawMegaSlime(this.megaGfx, this.mega, this.clock);
     this.drawDarkness();

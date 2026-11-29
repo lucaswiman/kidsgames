@@ -140,6 +140,9 @@ export const TileKind = {
   SECRET_DOOR: 58, // a pyramid's secret door, shut (from def.secretDoors; solid, sticky)
   TAR: 59, // a dinosaur valley tar pit (from def.tarPits; solid, sticky, holds you for a while)
   FERN: 60, // a giant fern leaf (from def.ferns; a one-way platform that flings you)
+  DRAGON: 61, // the castle dragon's body (solid, sticky; never in a map, see dragonBoss.js)
+  DRAWBRIDGE: 62, // a castle drawbridge where it is right now (from def.drawbridges; sticky)
+  PORTCULLIS: 63, // a slammed-shut portcullis gate (solid, NOT sticky; never in a map)
 };
 
 // Tiles that work like one-way platforms: stretch up through them from
@@ -240,6 +243,9 @@ const SOLID = new Set([
   TileKind.FRIDGE_DOOR,
   TileKind.SECRET_DOOR,
   TileKind.TAR,
+  TileKind.DRAGON,
+  TileKind.DRAWBRIDGE,
+  TileKind.PORTCULLIS,
 ]);
 const STICKY = new Set([
   TileKind.WALL,
@@ -277,6 +283,8 @@ const STICKY = new Set([
   TileKind.TOAST,
   TileKind.SECRET_DOOR,
   TileKind.TAR,
+  TileKind.DRAGON,
+  TileKind.DRAWBRIDGE,
   // Webs and leaf piles are the only sticky things that aren't solid.
   TileKind.WEB,
   TileKind.LEAF_PILE,
@@ -693,6 +701,7 @@ export function parseLevel(def) {
   placeSecretDoors(level);
   placeTarPits(level);
   placeFerns(level);
+  placeDrawbridges(level);
   findRopes(level);
   if (!level.exit && def.type !== 'boss') {
     throw new Error(`${def.id}: map has no exit (E)`);
@@ -982,6 +991,46 @@ function placeFerns(level) {
     }
     placeCells(level, 'a fern leaf', cells, TileKind.FERN);
     level.ferns.push({ col, row, width, cells });
+  }
+}
+
+/**
+ * Where a castle drawbridge (def.drawbridges) is when it's down and when it's
+ * up. { at: [col, row], length, dir } is hinged at cell `at`, next to the wall
+ * on the side away from `dir` ('right' or 'left', default 'right'). Lowered,
+ * it's `length` cells (default 4) of row `row` going `dir` from `at`; raised,
+ * it stands up against that wall: the `length` cells of column `col` just
+ * above `at`. It turns on the top corner of `at` by the wall.
+ */
+export function drawbridgeShape(d) {
+  const [col, row] = d.at;
+  const length = d.length || 4;
+  const dir = d.dir === 'left' ? -1 : 1;
+  const lowered = [];
+  const raised = [];
+  for (let k = 0; k < length; k++) {
+    lowered.push({ col: col + dir * k, row });
+    raised.push({ col, row: row - 1 - k });
+  }
+  const pivot = { x: (dir > 0 ? col : col + 1) * TILE, y: row * TILE };
+  return { col, row, length, dir, lowered, raised, pivot };
+}
+
+/**
+ * Castle drawbridges (def.drawbridges, see drawbridgeShape): all their cells
+ * must be empty in the map. One on a timer starts out down; one worked by a
+ * `lever` (an empty cell beside a wall) starts out up. See castle.js.
+ */
+function placeDrawbridges(level) {
+  for (const d of level.def.drawbridges || []) {
+    const shape = drawbridgeShape(d);
+    placeCells(level, 'a drawbridge', [...shape.lowered, ...shape.raised], TileKind.EMPTY);
+    if (d.lever && level.def.map[d.lever[1]]?.[d.lever[0]] !== '.') {
+      throw new Error(`${level.def.id}: a drawbridge's lever at ${d.lever} isn't in an empty cell`);
+    }
+    for (const c of d.lever ? shape.raised : shape.lowered) {
+      level.tiles[c.row][c.col] = TileKind.DRAWBRIDGE;
+    }
   }
 }
 

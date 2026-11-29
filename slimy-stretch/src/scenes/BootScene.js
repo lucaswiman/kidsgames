@@ -266,6 +266,42 @@ export default class BootScene extends Phaser.Scene {
       g.fillCircle(33, 13, 2);
     });
 
+    // Crown jewels are what you collect in the Castle: a sparkly red gem in a
+    // little gold setting.
+    make('jewel', 46, 46, g => {
+      g.fillStyle(0xff4a6a, 0.25);
+      g.fillCircle(23, 23, 22);
+      g.fillStyle(0xd8a020, 1);
+      g.fillPoints(
+        [
+          { x: 8, y: 16 },
+          { x: 38, y: 16 },
+          { x: 23, y: 42 },
+        ],
+        true
+      );
+      g.fillStyle(0xc81838, 1);
+      g.fillPoints(
+        [
+          { x: 13, y: 8 },
+          { x: 33, y: 8 },
+          { x: 39, y: 17 },
+          { x: 23, y: 38 },
+          { x: 7, y: 17 },
+        ],
+        true
+      );
+      g.fillStyle(0xff5a7a, 1);
+      g.fillTriangle(13, 8, 33, 8, 23, 17);
+      g.fillStyle(0x8a0a20, 1);
+      g.fillTriangle(23, 17, 39, 17, 23, 38);
+      g.lineStyle(2, 0xffd860, 1);
+      g.lineBetween(7, 17, 39, 17);
+      g.fillStyle(0xffffff, 0.9);
+      g.fillCircle(17, 12, 2.5);
+      g.fillCircle(30, 22, 1.5);
+    });
+
     // Microchips are what you'd collect inside the computer.
     make('microchip', 48, 40, g => {
       g.fillStyle(0x5affb0, 0.25);

@@ -147,7 +147,23 @@ Climb like an inchworm!
   Sit on a giant fern leaf and it bends down, then springs back and flings you. Lava from the
   volcano, water, crumbling rock ledges and quicksand are here too, and the cliffs of shiny black
   obsidian are too slippery to stick to. In the last level collect all the amber (with tiny bugs
-  inside) to open the door.
+  inside) to open the door. A swinging vine (like the jungle's) hangs from a cliff in Neck and Neck.
+- **The Castle:** a big medieval stone castle with banners, flickering torches, stained glass
+  windows and a throne room (and no knights). Drawbridges go up and down over the moat on a timer
+  (cross while it's down; when its chains rattle it's about to swing UP, and that hurts if you're on
+  it or in the gateway), and some only move when you pull a lever. Moats are water. Touch a
+  catapult and it loads you into its bucket, then flings you across the room; other catapults
+  throw boulders instead (when one cranks back, a boulder is coming!). Heavy spiked portcullis gates
+  rattle as a warning, then SLAM down (go through while they're up), and big axes and spiky maces
+  swing back and forth from the ceiling (wait for one to swing away, then hurry under it).
+  Crumbling stones, harmless spikes, boxes and the haunted house's dumbwaiters are here too. The
+  boss is **the Dragon**: a big green dragon who flies back and forth high up in the throne room.
+  He's too high to reach, so use a catapult to fling yourself onto him: his body is solid and
+  sticky, so you can climb around on him while he flies. WHACK his soft yellow belly (drag an end
+  into it) and he shakes you off. First he breathes fire down on you (he takes a deep breath
+  first, so get out from under him), then he also roars and swoops down to eat you (move away from
+  the red target!), and at the end he wears a chest plate over his belly: eat it with your tongue,
+  then whack him. Beat him for the last crown jewel, which opens the door.
 
 Bosses only show up in worlds that are multiples of 3. Beating a boss gives the slime new
 abilities:
@@ -190,6 +206,15 @@ abilities:
   stay stuck if you're touching something sticky, otherwise you fall. You can still get hurt while
   you fly, and that stops the jet. It can't be used while you're in pieces or Mega Slime (and Mega
   Slime can't start while you're flying). (The rules live in `src/logic/slimeJet.js`.)
+- The Dragon gives you **Slime Armor** 🛡️: a shiny slimy shell you always start each level
+  wearing (no button to tap). It blocks one hit: whatever hurt you doesn't, the shell breaks off
+  and you blink for a moment while nothing can hurt you. Then it's gone until you lose a life (or
+  start the level again), when it comes back. Falling into water, lava or chocolate (or sinking in
+  quicksand) breaks it too, but pops you back out at the last safe spot you were sitting on.
+  Falling out of the world and chasers (floods, the snowball, the firewall, the teddy bear and the
+  falling ceiling) are too much for it. With Split, the armor takes the first hit and only the
+  next one splits you. Mega Slime doesn't need it (the shell waits for later), and Slime Jet keeps
+  flying when the armor blocks a hit. (The rules live in `src/logic/slimeArmor.js`.)
 
 ## Running it
 
@@ -472,6 +497,27 @@ the floor, or into water, and the cells under the back must be empty) and giant 
 stalk from the ground: it's a one-way platform that flings you `dir`, like booster directions,
 `'up'` by default; every fling has to land you somewhere you stick). In Dinosaur Valley, slippery
 walls (`I`) are obsidian, lava (`L`) comes from the volcano, and power cores (`P`) are amber.
+
+Castle levels can have drawbridges with `drawbridges: [{ at: [16, 10], length: 7, dir: 'left' }]`
+(hinged at cell `at` by the wall on the side away from `dir`: down, it's `length` cells of that
+row going `dir`, usually over a moat; up, it stands against the wall in the `length` cells of that
+column just above `at`, all empty cells in the map; on a timer it's down 4 seconds, rattling for
+the last 1, and up 3, change them with `down`, `up` and `offset`; with `lever: [25, 8]`, an empty
+cell beside a wall, it starts up and the lever sends it down or back up), catapults with
+`catapults: [{ at: [13, 11], dir: 'up-right', speed: 1400 }]` (on a floor; touch one and it flings
+you `dir`, like booster directions, at `speed`, 950 by default, and every fling has to land you
+somewhere you stick; add `boulder: true` and it throws a boulder that way every 4 seconds instead,
+or `every`, after cranking back for 1), portcullis gates with `portcullises: [{ at: [32, 10] }]`
+(hanging from the ceiling just above `at`, 2 cells tall or `height`, down to the floor: up 3.5
+seconds, rattling for the last 1, then it slams down and stays down 2.5; add `up`, `down`,
+`offset`) and swinging axes with `axes: [{ at: [9, 9], swing: 1.25, period: 4 }]` (hanging from the
+top of that empty cell, under the ceiling, on a pole 2.5 tiles long or `length`, swinging `swing`
+radians each way, 1 by default, there and back every `period` seconds, 3 by default; add
+`kind: 'mace'` for a spiky ball on a chain). Moats are just water (`W`), slippery walls (`I`) are
+polished marble, and power cores (`P`) are crown jewels. The Dragon is `boss: 'dragon'` with `R`
+where he starts (he flies from side to side of his `arena: { from: [21, 4], to: [48, 13] }` at
+that height, and its bottom row is his floor): put catapults in his arena that can land you on
+him, since nothing else can reach him.
 
 Every row of a map must be the same length. Then run `npm test`: the tests play every level
 automatically and tell you if the exit or any token can't be reached.
