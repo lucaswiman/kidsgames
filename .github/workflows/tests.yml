@@ -1,0 +1,133 @@
+name: Tests
+
+# Tests only the games that changed. Called by ci.yml and deploy.yml.
+on:
+  workflow_call:
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      jest: ${{ steps.changed.outputs.jest }}
+      package: ${{ steps.changed.outputs.package }}
+      e2e: ${{ steps.changed.outputs.e2e }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Finding what changed needs the history.
+
+      - name: Find changed games
+        id: changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$GITHUB_EVENT_NAME/$GITHUB_REF" in
+            workflow_dispatch/*)
+              base='' # Started by hand: test everything.
+              ;;
+            push/refs/heads/main)
+              # Everything since the last good deploy, not just this push. Otherwise a game whose
+              # tests failed or were cancelled could be deployed by the next push to another game.
+              base=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?branch=main&status=success&per_page=1" \
+                --jq '.workflow_runs[0].head_sha // empty') || base=''
+              ;;
+            *)
+              # Everything on this branch or pull request.
+              base=$(git merge-base origin/main HEAD) || base=''
+              ;;
+          esac
+          .github/scripts/changed-games.sh "$base" | tee -a "$GITHUB_OUTPUT"
+
+  unit:
+    name: unit (${{ matrix.game }})
+    needs: changes
+    if: needs.changes.outputs.jest != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        game: ${{ fromJSON(needs.changes.outputs.jest) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests
+        run: npm test -- "${{ matrix.game }}/"
+
+  package:
+    name: unit and build (${{ matrix.game }})
+    needs: changes
+    if: needs.changes.outputs.package != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        game: ${{ fromJSON(needs.changes.outputs.package) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.game }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: ${{ matrix.game }}/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+  e2e:
+    name: e2e (${{ matrix.game }})
+    needs: changes
+    if: needs.changes.outputs.e2e != '[]'
+    runs-on: ubuntu-24.04 # Playwright 1.58 cannot install Chromium on Ubuntu 26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        game: ${{ fromJSON(needs.changes.outputs.e2e) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright tests
+        run: npm run test:e2e -- "${{ matrix.game }}/"
+
+      - name: Upload Playwright report
+        uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report-${{ matrix.game }}
+          path: playwright-report/
+          retention-days: 30
