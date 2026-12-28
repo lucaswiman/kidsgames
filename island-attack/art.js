@@ -163,9 +163,9 @@ function drawPropeller(ctx, x, y, age) {
   const bladeLength = [7, 5, 2, 5][Math.floor(age * 16) % 4];
   ctx.fillStyle = '#1c1c2e';
   ctx.fillRect(x - 2, y - bladeLength - 1, 4, bladeLength * 2 + 2);
-  ctx.fillStyle = '#ffc93c';
+  ctx.fillStyle = '#50535e';
   ctx.fillRect(x - 1, y - bladeLength, 2, bladeLength * 2);
-  ctx.fillStyle = '#c4452d';
+  ctx.fillStyle = '#8d919e';
   ctx.fillRect(x - 1, y - 1, 3, 2);
 }
 

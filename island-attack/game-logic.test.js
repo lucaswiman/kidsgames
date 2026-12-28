@@ -165,6 +165,14 @@ describe('winning and losing', () => {
     expect(isTouching(player, salmonAt(player.x + 20, player.y - 4))).toBe(false);
   });
 
+  test('touching just the propeller counts, but only for salmon that have one', () => {
+    const { player } = createGame(0);
+    const above = kind => salmonAt(player.x - 9, player.y + 5, kind);
+    expect(isTouching(player, above('propeller'))).toBe(true);
+    expect(isTouching(player, above('sockeye'))).toBe(false);
+    expect(isTouching(player, salmonAt(player.x - 16, player.y - 4, 'propeller'))).toBe(false);
+  });
+
   test('you win when the last salmon dies', () => {
     const game = createGame(0);
     game.spawned = game.level.count;

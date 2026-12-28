@@ -18,8 +18,14 @@ const HUD_HEIGHT = 16;
 const ISLAND_X = 150;
 const ISLAND_Y = 124;
 
-/** Where the spoon is, measured from the middle of the salmon holding it. Matches the picture. */
-const SPOON = { left: -15, right: -10, top: -8, bottom: 5 };
+/**
+ * Things salmon carry that can also touch you, measured from the middle of the salmon. These match
+ * the pictures. The propeller's blades spin, so it always reaches as far as they do at their longest.
+ */
+const GEAR = {
+  spoon: { left: -15, right: -10, top: -8, bottom: 5 },
+  propeller: { left: 7, right: 11, top: -7, bottom: 8 },
+};
 
 /** Every AIMED_EVERY-th salmon swims right at the player, so there's no safe place to stand. */
 const AIMED_EVERY = 3;
@@ -165,13 +171,14 @@ function isTouchingBox(player, salmon, box) {
   );
 }
 
-/** Touching a salmon's body counts, and so does touching its spoon. */
+/** Touching a salmon's body counts, and so does touching its spoon or propeller. */
 export function isTouching(player, salmon) {
   const { halfWidth, halfHeight } = SALMON_KINDS[salmon.kind];
   const body = { left: -halfWidth, right: halfWidth, top: -halfHeight, bottom: halfHeight };
+  const gear = GEAR[salmon.kind];
   return (
     isTouchingBox(player, salmon, body) ||
-    (salmon.kind === 'spoon' && isTouchingBox(player, salmon, SPOON))
+    (gear !== undefined && isTouchingBox(player, salmon, gear))
   );
 }
 
