@@ -10,9 +10,12 @@ import {
   updateGame,
 } from './game-logic.js';
 import {
+  drawBagOnGround,
   drawBones,
   drawBossBody,
   drawBossHead,
+  drawFlyingBag,
+  drawLid,
   drawPlayer,
   drawSalmon,
   drawSeaAndIsland,
@@ -24,9 +27,10 @@ import { isMuted, playSound, toggleMute, unlockSound } from './sound.js';
 const SAVE_KEY = 'island-attack-unlocked-level';
 const END_SCREEN_DELAY = 0.7; // Seconds before a press counts, so nobody skips it by accident.
 const BANNER_TIME = 1.8;
+const BOSS_BANNER_TIME = 3; // Longer, so there's time to read its name.
 const TILES_PER_ROW = 5; // On the level select screen.
-const TILE_SIZE = 44;
-const TILE_GAP = 10;
+const TILE_SIZE = 32;
+const TILE_GAP = 7;
 const TOUCH_DEVICE = window.matchMedia('(pointer: coarse)').matches;
 
 const canvas = document.getElementById('game');
@@ -83,7 +87,7 @@ function tilePosition(levelIndex) {
   const rowWidth = TILES_PER_ROW * (TILE_SIZE + TILE_GAP) - TILE_GAP;
   return {
     x: (WIDTH - rowWidth) / 2 + (levelIndex % TILES_PER_ROW) * (TILE_SIZE + TILE_GAP),
-    y: 72 + Math.floor(levelIndex / TILES_PER_ROW) * (TILE_SIZE + TILE_GAP),
+    y: 50 + Math.floor(levelIndex / TILES_PER_ROW) * (TILE_SIZE + TILE_GAP),
   };
 }
 
@@ -191,8 +195,10 @@ function drawActors() {
   const { game } = state;
   const { boss } = game;
   const { island } = game.level;
+  game.lids.forEach(lid => drawLid(ctx, lid, state.time));
   if (boss) {
-    drawBossBody(ctx, boss);
+    drawBossBody(ctx, boss, state.time);
+    boss.bags.forEach(bag => drawBagOnGround(ctx, bag, state.time));
   }
   const actors = game.salmon.map(salmon => ({
     y: salmon.y,
@@ -203,8 +209,9 @@ function drawActors() {
   actors.sort((a, b) => a.y - b.y).forEach(actor => actor.draw());
   if (boss) {
     drawBossHead(ctx, boss, state.time);
+    boss.bags.forEach(bag => drawFlyingBag(ctx, bag));
     if (boss.action === 'aiming') {
-      drawText(ctx, '!', boss.head.x, Math.round(boss.head.y) - 32, '#ffe14d', 2);
+      drawText(ctx, '!', boss.head.x, Math.round(boss.head.y) - 46, '#ffe14d', 2);
     }
   }
 }
@@ -261,7 +268,7 @@ function drawPadlock(x, y) {
 function drawLevelSelect() {
   ctx.fillStyle = 'rgba(16, 24, 58, 0.45)';
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
-  drawText(ctx, 'PICK A LEVEL', WIDTH / 2, 30, '#ffe14d', 3);
+  drawText(ctx, 'PICK A LEVEL', WIDTH / 2, 18, '#ffe14d', 3);
   LEVELS.forEach((_, i) => {
     const { x, y } = tilePosition(i);
     const locked = i > state.unlocked;
@@ -274,11 +281,11 @@ function drawLevelSelect() {
     if (locked) {
       drawPadlock(x + TILE_SIZE / 2 - 6, y + TILE_SIZE / 2 - 8);
     } else {
-      drawText(ctx, String(i + 1), x + TILE_SIZE / 2, y + 12, '#ffffff', 3);
+      drawText(ctx, String(i + 1), x + TILE_SIZE / 2, y + 9, '#ffffff', 2);
     }
   });
   const help = TOUCH_DEVICE ? 'TAP A LEVEL TO PLAY' : 'ARROWS TO PICK - SPACE TO PLAY';
-  drawText(ctx, help, WIDTH / 2, 194);
+  drawText(ctx, help, WIDTH / 2, 208);
 }
 
 function drawTitle() {
@@ -320,8 +327,11 @@ function draw() {
     drawMessage('YOU LOSE!', '#ff6b6b', `${go} TO PICK A LEVEL`);
   } else if (game.status === 'won') {
     drawMessage('YOU DID IT!', '#7dff8a', `${go} FOR LEVEL ${state.levelIndex + 2}`);
-  } else if (game.time < BANNER_TIME) {
+  } else if (game.time < (game.level.boss ? BOSS_BANNER_TIME : BANNER_TIME)) {
     drawText(ctx, `LEVEL ${state.levelIndex + 1}`, WIDTH / 2, 48, '#ffe14d', 3);
+    if (game.level.boss) {
+      drawText(ctx, game.level.boss, WIDTH / 2, 76, '#ff6b6b', 2);
+    }
   }
 }
 

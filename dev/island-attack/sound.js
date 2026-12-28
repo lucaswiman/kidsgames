@@ -71,6 +71,35 @@ const SOUNDS = {
       'sawtooth',
       0.1
     ),
+  lidOpened: () =>
+    playNotes(
+      [
+        [180, 0, 0.1],
+        [240, 0.1, 0.25],
+      ],
+      'sawtooth',
+      0.06
+    ),
+  lidReleased: () =>
+    playNotes(
+      [
+        [500, 0, 0.05],
+        [350, 0.05, 0.05],
+        [500, 0.1, 0.05],
+        [350, 0.15, 0.08],
+      ],
+      'square',
+      0.05
+    ),
+  bagThrown: () =>
+    playNotes(
+      [
+        [250, 0, 0.06],
+        [400, 0.06, 0.08],
+      ],
+      'triangle',
+      0.15
+    ),
   bossBite: () => playNotes([[600, 0, 0.08]], 'sawtooth', 0.06),
   lost: () =>
     playNotes(
