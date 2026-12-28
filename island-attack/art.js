@@ -252,27 +252,48 @@ export function drawBossBody(ctx, { x, y }) {
   ctx.drawImage(BOSS_BODY, left, Math.round(y - BOSS_BODY.height / 2));
 }
 
-/** A pulsing orangish yellow glow: the boss's warning that it's about to bite. */
-function drawGlow(ctx, x, y, time) {
-  const pulse = Math.floor(time * 12) % 2 === 0 ? 0 : 4;
-  for (const [radius, color] of [
-    [42 + pulse, 'rgba(255, 150, 30, 0.45)'],
-    [36 + pulse, 'rgba(255, 175, 40, 0.7)'],
-    [30 + pulse, '#ffc83c'],
-  ]) {
-    ctx.fillStyle = color;
-    for (let row = -radius; row < radius; row += 2) {
-      const half = Math.round(Math.sqrt(radius ** 2 - row ** 2) / 2) * 2;
-      ctx.fillRect(Math.round(x) - half, Math.round(y) + row, half * 2, 2);
-    }
+/** A round blob with chunky edges. */
+function drawPuff(ctx, x, y, radius) {
+  for (let row = -radius; row < radius; row += 2) {
+    const half = Math.round(Math.sqrt(radius ** 2 - row ** 2) / 2) * 2;
+    ctx.fillRect(Math.round(x) - half, Math.round(y) + row, half * 2, 2);
   }
+}
+
+/**
+ * Orangish yellow smoke pouring out around the boss's head: the warning that it's about to bite.
+ * age is seconds since the smoke started. It stops pouring at the bite, and then drifts away.
+ */
+function drawSmoke(ctx, x, y, age) {
+  const puffLife = 0.6;
+  const puffCount = 26;
+  const firstBurst = 10; // These all start at once, so the warning is easy to see right away.
+  for (let i = 0; i < puffCount; i++) {
+    const start = (Math.max(0, i - firstBurst) / (puffCount - firstBurst)) * BOSS.aimTime;
+    const part = (age - start) / puffLife; // 0 when the puff appears, 1 when it's gone.
+    if (part < 0 || part >= 1) {
+      continue;
+    }
+    const angle = i * 2.4; // Spreads the puffs evenly around the head.
+    const distance = 18 + part * (14 + speckle(i, 5) * 14);
+    ctx.globalAlpha = Math.min(0.9, (1 - part) * 1.6);
+    ctx.fillStyle = ['#ffd23f', '#ffb52e', '#f7931e'][i % 3];
+    drawPuff(
+      ctx,
+      x + Math.cos(angle) * distance,
+      y + Math.sin(angle) * distance - part * 18,
+      8 + Math.round(part * 4) * 2
+    );
+  }
+  ctx.globalAlpha = 1;
 }
 
 /** Its neck and head. Drawn apart from the body so they can go over the top of everything else. */
 export function drawBossHead(ctx, boss, time) {
   const { action, head } = boss;
-  if (action === 'aiming') {
-    drawGlow(ctx, head.x, head.y, time);
+  if (action === 'aiming' || action === 'biting') {
+    // The timer counts down to 0 at the bite and then keeps going below it.
+    drawSmoke(ctx, boss.x + BOSS.headX, boss.y, BOSS.aimTime - boss.timer);
   }
   const spots = neckSpots(boss);
   for (const [color, size] of [

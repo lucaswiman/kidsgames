@@ -38,7 +38,7 @@ export const BOSS = {
   swimSpeed: 60,
   followSpeed: 40, // How fast it moves up and down to line up with you.
   waitTime: 2.2,
-  aimTime: 0.7, // The warning: it glows, and it has already chosen where to bite.
+  aimTime: 0.7, // The warning: smoke pours out, and it has already chosen where to bite.
   biteSpeed: 260,
   holdTime: 0.15,
   pullBackSpeed: 200,
