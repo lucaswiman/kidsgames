@@ -53,7 +53,7 @@ jobs:
           if [ -d "lalu" ]; then cp -r lalu dist/; fi
           if [ -d "sphere-folder" ]; then cp -r sphere-folder dist/; fi
           cp -r island-attack dist/
-          rm dist/island-attack/*.test.js
+          rm dist/island-attack/*.test.js dist/island-attack/test-robot.js
           cp -r tower-defense/dist dist/tower-defense
           cp -r slimy-stretch/dist dist/slimy-stretch
           cp index.html dist/

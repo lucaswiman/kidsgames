@@ -88,7 +88,7 @@ test.describe('on an iPad', () => {
     await page.goto(GAME);
     await tapAt(page, 160, 160);
     expect(await screen(page)).toBe('levels');
-    await tapAt(page, 52, 94); // Level 1.
+    await tapAt(page, 82, 66); // Level 1.
     expect(await screen(page)).toBe('playing');
     const start = await player(page);
 
@@ -106,9 +106,9 @@ test.describe('on an iPad', () => {
     await page.addInitScript(() => localStorage.setItem('island-attack-unlocked-level', '2'));
     await page.goto(GAME);
     await tapAt(page, 160, 160);
-    await tapAt(page, 214, 94); // Level 4 is locked.
+    await tapAt(page, 199, 66); // Level 4 is locked.
     expect(await screen(page)).toBe('levels');
-    await tapAt(page, 106, 94);
+    await tapAt(page, 121, 66);
     expect(await screen(page)).toBe('playing');
     expect(await page.evaluate(() => window.islandAttack.levelIndex)).toBe(1);
   });

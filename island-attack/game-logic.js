@@ -48,6 +48,19 @@ export const BOSS = {
   neckHalfSize: 8,
 };
 
+/**
+ * Lids on the island leak smoke. When you get close, one opens and pours out smoke as a warning, and
+ * then a bunch of salmon burst out and spread apart on their way to the left side.
+ */
+export const LID = {
+  openDistance: 26,
+  smokeTime: 0.8, // Seconds of warning.
+  restTime: 4, // Seconds before the same lid can open again.
+  salmonCount: 5,
+  salmonGap: 26, // How far apart they spread, up and down.
+  spreadTime: 0.9, // Seconds until they are fully spread apart.
+};
+
 /** Every AIMED_EVERY-th salmon swims right at the player, so there's no safe place to stand. */
 const AIMED_EVERY = 3;
 
@@ -66,6 +79,7 @@ export const SALMON_KINDS = {
  * count: salmon in the level. gap: seconds between salmon. speed: pixels per second.
  * kinds: picked from at random, so repeating a kind makes it more common.
  * boss: whether the neck-stretching boss is there too.
+ * lids: where the lids are, from -1 (left or top edge of the island) to 1 (right or bottom edge).
  * island: how far the island reaches sideways (rx) and up and down (ry) from its middle.
  */
 export const LEVELS = [
@@ -128,6 +142,115 @@ export const LEVELS = [
     kinds: ['fryingPan', 'propeller', 'propeller', 'spoon', 'king'],
     island: { rx: 62, ry: 58 },
   },
+  {
+    count: 46,
+    gap: 0.59,
+    speed: 97,
+    kinds: ['fryingPan', 'spoon'],
+    island: { rx: 96, ry: 74 },
+    lids: [{ x: -0.45, y: 0 }],
+  },
+  {
+    count: 47,
+    gap: 0.58,
+    speed: 98,
+    kinds: ['fryingPan', 'propeller'],
+    island: { rx: 92, ry: 72 },
+    lids: [{ x: 0.5, y: 0 }],
+  },
+  {
+    count: 48,
+    gap: 0.57,
+    speed: 99,
+    kinds: ['fryingPan', 'propeller', 'spoon'],
+    island: { rx: 96, ry: 72 },
+    lids: [
+      { x: -0.45, y: -0.4 },
+      { x: 0.45, y: 0.4 },
+    ],
+  },
+  {
+    count: 49,
+    gap: 0.56,
+    speed: 100,
+    kinds: ['fryingPan', 'fryingPan', 'king'],
+    island: { rx: 90, ry: 74 },
+    lids: [
+      { x: -0.45, y: 0.4 },
+      { x: 0.45, y: -0.4 },
+    ],
+  },
+  {
+    count: 50,
+    gap: 0.55,
+    speed: 101,
+    kinds: ['fryingPan', 'propeller', 'spoon'],
+    island: { rx: 78, ry: 76 },
+    lids: [
+      { x: 0, y: -0.6 },
+      { x: 0, y: 0.6 },
+    ],
+  },
+  {
+    count: 51,
+    gap: 0.54,
+    speed: 102,
+    kinds: ['fryingPan', 'propeller', 'spoon', 'king'],
+    island: { rx: 100, ry: 64 },
+    lids: [
+      { x: -0.55, y: 0 },
+      { x: 0.55, y: 0 },
+    ],
+  },
+  {
+    count: 52,
+    gap: 0.53,
+    speed: 103,
+    kinds: ['fryingPan', 'propeller', 'spoon'],
+    island: { rx: 98, ry: 74 },
+    lids: [
+      { x: -0.5, y: -0.4 },
+      { x: -0.5, y: 0.4 },
+      { x: 0.5, y: 0 },
+    ],
+  },
+  {
+    count: 53,
+    gap: 0.52,
+    speed: 104,
+    kinds: ['fryingPan', 'propeller', 'spoon', 'king'],
+    island: { rx: 94, ry: 74 },
+    lids: [
+      { x: -0.5, y: 0 },
+      { x: 0.4, y: -0.5 },
+      { x: 0.4, y: 0.5 },
+    ],
+  },
+  {
+    count: 54,
+    gap: 0.51,
+    speed: 105,
+    kinds: ['fryingPan', 'propeller', 'propeller', 'spoon', 'king'],
+    island: { rx: 100, ry: 74 },
+    lids: [
+      { x: -0.5, y: -0.45 },
+      { x: -0.5, y: 0.45 },
+      { x: 0.5, y: -0.45 },
+      { x: 0.5, y: 0.45 },
+    ],
+  },
+  {
+    count: 55,
+    gap: 0.5,
+    speed: 106,
+    boss: true,
+    kinds: ['fryingPan', 'propeller', 'spoon'],
+    island: { rx: 64, ry: 74 },
+    lids: [
+      { x: -0.6, y: -0.5 },
+      { x: -0.6, y: 0.5 },
+    ],
+  },
 ];
 
 /** 0 at the middle of the island, 1 at the edge, more than 1 in the water. */
@@ -157,6 +280,12 @@ export function createGame(levelIndex, random = Math.random) {
     nextSalmonIn: FIRST_SALMON_DELAY,
     spawned: 0,
     salmon: [],
+    lids: (level.lids || []).map(lid => ({
+      x: ISLAND_X + lid.x * level.island.rx,
+      y: ISLAND_Y + lid.y * level.island.ry,
+      action: 'closed', // 'closed', 'smoking' or 'resting' (it can't open again yet).
+      timer: 0,
+    })),
     boss: level.boss ? createBoss() : null,
     player: { x: ISLAND_X, y: ISLAND_Y, facing: 'right', walking: false },
   };
@@ -190,10 +319,49 @@ function spawnSalmon(game) {
   game.salmon.push(salmon);
 }
 
+/** Returns the salmon that burst out during this step, which is usually none. */
+export function updateLid(lid, player, levelSpeed, dt) {
+  lid.timer -= dt;
+  if (lid.action === 'closed') {
+    if (Math.hypot(player.x - lid.x, player.y - lid.y) < LID.openDistance) {
+      Object.assign(lid, { action: 'smoking', timer: LID.smokeTime });
+    }
+    return [];
+  }
+  if (lid.timer > 0) {
+    return [];
+  }
+  if (lid.action === 'resting') {
+    lid.action = 'closed';
+    return [];
+  }
+  Object.assign(lid, { action: 'resting', timer: LID.restTime });
+  const kind = 'fryingPan';
+  const { speed, halfHeight } = SALMON_KINDS[kind];
+  return Array.from({ length: LID.salmonCount }, (_, i) => {
+    const targetY = lid.y + (i - (LID.salmonCount - 1) / 2) * LID.salmonGap;
+    return {
+      kind,
+      x: lid.x,
+      y: lid.y,
+      baseY: lid.y,
+      targetY: Math.min(HEIGHT - halfHeight, Math.max(HUD_HEIGHT + halfHeight, targetY)),
+      spreadSpeed: Math.abs(targetY - lid.y) / LID.spreadTime,
+      speed: levelSpeed * speed,
+      age: 0,
+      phase: 0,
+    };
+  });
+}
+
 export function moveSalmon(salmon, dt) {
   const { wiggle } = SALMON_KINDS[salmon.kind];
   salmon.age += dt;
   salmon.x -= salmon.speed * dt;
+  if (salmon.targetY !== undefined) {
+    const step = salmon.spreadSpeed * dt;
+    salmon.baseY += Math.max(-step, Math.min(step, salmon.targetY - salmon.baseY));
+  }
   salmon.y = salmon.baseY + wiggle * Math.sin(salmon.phase + salmon.age * 3);
 }
 
@@ -311,6 +479,9 @@ export function neckSpots(boss) {
 
 /** The head and the neck both count. The body never gets near enough to touch. */
 export function isBossTouching(player, boss) {
+  if (player.x + PLAYER_HALF_WIDTH <= boss.head.x - BOSS.headHalfSize) {
+    return false; // The head is always farthest left, so there's no need to check the neck.
+  }
   const square = half => ({ left: -half, right: half, top: -half, bottom: half });
   return (
     isTouchingBox(player, boss.head, square(BOSS.headHalfSize)) ||
@@ -338,7 +509,7 @@ export function movePlayer(player, island, move, dt) {
 
 /**
  * Advance the game by dt seconds. Returns what happened, for sounds and effects:
- * {type: 'salmonDied', x, y, kind}, {type: 'bossAiming'}, {type: 'bossBite'}, {type: 'lost'}
+ * {type: 'salmonDied', x, y, kind}, {type: 'bossAiming'}, {type: 'bossBite'}, {type: 'lidOpened'}, {type: 'lidReleased'}, {type: 'lost'}
  * or {type: 'won'}.
  */
 export function updateGame(game, move, dt) {
@@ -357,6 +528,17 @@ export function updateGame(game, move, dt) {
 
   for (const salmon of game.salmon) {
     moveSalmon(salmon, dt);
+  }
+
+  for (const lid of game.lids) {
+    const actionBefore = lid.action;
+    const released = updateLid(lid, game.player, game.level.speed, dt);
+    game.salmon.push(...released);
+    if (released.length > 0) {
+      events.push({ type: 'lidReleased' });
+    } else if (lid.action === 'smoking' && actionBefore === 'closed') {
+      events.push({ type: 'lidOpened' });
+    }
   }
 
   // Touching the left side of the screen kills a salmon.
@@ -400,6 +582,7 @@ if (typeof module !== 'undefined' && module.exports) {
     LEVELS,
     SALMON_KINDS,
     BOSS,
+    LID,
     FIRST_SALMON_DELAY,
     islandDistance,
     keepOnIsland,
@@ -409,6 +592,7 @@ if (typeof module !== 'undefined' && module.exports) {
     movePlayer,
     isTouching,
     updateBoss,
+    updateLid,
     isBossTouching,
     updateGame,
   };

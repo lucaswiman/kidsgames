@@ -1,5 +1,5 @@
 /** All the pixel art. Each letter in a picture is one pixel, colored by the palette below it. */
-import { WIDTH, HEIGHT, LEVELS, BOSS, islandDistance, neckSpots } from './game-logic.js';
+import { WIDTH, HEIGHT, LEVELS, BOSS, LID, islandDistance, neckSpots } from './game-logic.js';
 
 const PLAYER_COLORS = {
   k: '#1c1c2e', // outline
@@ -112,6 +112,46 @@ const SPOON_SHAPE = [
   '.kkk.......',
 ];
 const SPOON_COLORS = { k: '#1c1c2e', w: '#ffffff', s: '#b9c3d6', g: '#0b4a1e', G: '#1f9a3f' };
+const LID_SHAPES = {
+  closed: [
+    '......kkkkkkkk......',
+    '...kkkllllllllkkk...',
+    '..kllggggggggggggk..',
+    '.klgggddggggddgggdk.',
+    'klggggggggggggggggdk',
+    'klgggddggddggddgggdk',
+    'kggggggggggggggggddk',
+    'kgggggddggggddggggdk',
+    '.kggggggggggggggddk.',
+    '.kkddggggggggggddkk.',
+    '..kkkddddddddddkkk..',
+    '....kkkkkkkkkkkk....',
+  ],
+  open: [
+    '......kkkkkkkk......',
+    '....kkddddddddkk....',
+    '...kddggggggggddk...',
+    '..kdggddggggddggdk..',
+    '..kdggggggggggggdk..',
+    '..kdggddggggddggdk..',
+    '..kddggggggggggddk..',
+    '...kkddddddddddkk...',
+    '......kkkkkkkk......',
+    '........k..k........',
+    '......kkkkkkkk......',
+    '...kkkooooooookkk...',
+    '..kooooooooooooook..',
+    '.kooooooooooooooook.',
+    'kooooooooooooooooook',
+    'kooooooooooooooooook',
+    'kgoooooooooooooooogk',
+    'kggooooooooooooooggk',
+    '.kggggooooooooggggk.',
+    '.kkddggggggggggddkk.',
+    '..kkkddddddddddkkk..',
+    '....kkkkkkkkkkkk....',
+  ],
+};
 const BOSS_HEAD_SHAPES = {
   closed: [
     '.......',
@@ -189,6 +229,11 @@ const SALMON = {
 const FRYING_PAN = makeSprite(FRYING_PAN_SHAPE, FRYING_PAN_COLORS);
 const BIG_FRYING_PAN = makeSprite(FRYING_PAN_SHAPE, FRYING_PAN_COLORS, { scale: 2 });
 const SPOON = makeSprite(SPOON_SHAPE, SPOON_COLORS);
+const LID_COLORS = { k: '#1c1c2e', g: '#7d818f', l: '#b9c3d6', d: '#50535e', o: '#0d0d18' };
+const LID_IMAGES = {
+  closed: makeSprite(LID_SHAPES.closed, LID_COLORS),
+  open: makeSprite(LID_SHAPES.open, LID_COLORS),
+};
 const BOSS_BODY = makeSprite(
   SALMON_SHAPE.map(row => row.slice(5).toLowerCase()), // Its head is drawn separately.
   SALMON_COLORS,
@@ -261,31 +306,59 @@ function drawPuff(ctx, x, y, radius) {
 }
 
 /**
- * Orangish yellow smoke pouring out around the boss's head: the warning that it's about to bite.
- * age is seconds since the smoke started. It stops pouring at the bite, and then drifts away.
+ * Orangish yellow smoke: the warning that the boss is about to bite or a lid is about to release
+ * salmon. age is seconds since it started. It pours out for pourTime and then drifts away.
+ * size is 1 for the boss and smaller for lids.
  */
-function drawSmoke(ctx, x, y, age) {
+function drawSmoke(ctx, x, y, { age, pourTime, size }) {
   const puffLife = 0.6;
   const puffCount = 26;
   const firstBurst = 10; // These all start at once, so the warning is easy to see right away.
   for (let i = 0; i < puffCount; i++) {
-    const start = (Math.max(0, i - firstBurst) / (puffCount - firstBurst)) * BOSS.aimTime;
+    const start = (Math.max(0, i - firstBurst) / (puffCount - firstBurst)) * pourTime;
     const part = (age - start) / puffLife; // 0 when the puff appears, 1 when it's gone.
     if (part < 0 || part >= 1) {
       continue;
     }
     const angle = i * 2.4; // Spreads the puffs evenly around the head.
-    const distance = 18 + part * (14 + speckle(i, 5) * 14);
+    const distance = (18 + part * (14 + speckle(i, 5) * 14)) * size;
     ctx.globalAlpha = Math.min(0.9, (1 - part) * 1.6);
     ctx.fillStyle = ['#ffd23f', '#ffb52e', '#f7931e'][i % 3];
     drawPuff(
       ctx,
       x + Math.cos(angle) * distance,
       y + Math.sin(angle) * distance - part * 18,
-      8 + Math.round(part * 4) * 2
+      Math.round((4 + part * 4) * size) * 2
     );
   }
   ctx.globalAlpha = 1;
+}
+
+/** A metal lid in the ground. A closed one leaks a little smoke, so you know to stay away. */
+export function drawLid(ctx, { x, y, action, timer }, time) {
+  const left = Math.round(x) - 10;
+  const top = Math.round(y) - 7;
+  // It stays open for a moment after the salmon burst out.
+  const open = action === 'smoking' || (action === 'resting' && timer > LID.restTime - 0.5);
+  ctx.drawImage(open ? LID_IMAGES.open : LID_IMAGES.closed, left, top - (open ? 10 : 0));
+
+  if (open) {
+    const age = action === 'smoking' ? LID.smokeTime - timer : LID.smokeTime + LID.restTime - timer;
+    drawSmoke(ctx, x, y - 4, { age, pourTime: LID.smokeTime, size: 0.6 });
+  } else if (action === 'closed') {
+    for (let i = 0; i < 6; i++) {
+      const part = (time * 0.6 + i / 6 + speckle(x, y)) % 1;
+      ctx.globalAlpha = Math.min(0.9, 1.6 * (1 - part));
+      ctx.fillStyle = i % 2 === 1 ? '#f7931e' : '#ffc02e';
+      drawPuff(
+        ctx,
+        x + Math.sin(part * 5 + i * 2) * 4,
+        y - 3 - part * 26,
+        4 + Math.round(part * 1.5) * 2
+      );
+    }
+    ctx.globalAlpha = 1;
+  }
 }
 
 /** Its neck and head. Drawn apart from the body so they can go over the top of everything else. */
@@ -293,7 +366,11 @@ export function drawBossHead(ctx, boss, time) {
   const { action, head } = boss;
   if (action === 'aiming' || action === 'biting') {
     // The timer counts down to 0 at the bite and then keeps going below it.
-    drawSmoke(ctx, boss.x + BOSS.headX, boss.y, BOSS.aimTime - boss.timer);
+    drawSmoke(ctx, boss.x + BOSS.headX, boss.y, {
+      age: BOSS.aimTime - boss.timer,
+      pourTime: BOSS.aimTime,
+      size: 1,
+    });
   }
   const spots = neckSpots(boss);
   for (const [color, size] of [
@@ -348,7 +425,14 @@ function islandColor(island, x, y) {
   return distance < 1.24 ? '#3fa9e0' : null;
 }
 
-const islandImages = LEVELS.map(({ island }) => {
+/** Drawing an island is slow, so each is only drawn the first time it's needed. */
+const islandImages = [];
+
+function islandImage(levelIndex) {
+  if (islandImages[levelIndex]) {
+    return islandImages[levelIndex];
+  }
+  const { island } = LEVELS[levelIndex];
   const canvas = newCanvas(WIDTH, HEIGHT);
   const ctx = canvas.getContext('2d');
   for (let y = 0; y < HEIGHT; y++) {
@@ -360,8 +444,9 @@ const islandImages = LEVELS.map(({ island }) => {
       }
     }
   }
+  islandImages[levelIndex] = canvas;
   return canvas;
-});
+}
 
 export function drawSeaAndIsland(ctx, levelIndex, time) {
   ctx.fillStyle = '#2383c4';
@@ -372,5 +457,5 @@ export function drawSeaAndIsland(ctx, levelIndex, time) {
     const x = WIDTH - (drift % (WIDTH + 12));
     ctx.fillRect(x, Math.floor(speckle(i, 2) * HEIGHT), 4 + Math.floor(speckle(i, 3) * 6), 1);
   }
-  ctx.drawImage(islandImages[levelIndex], 0, 0);
+  ctx.drawImage(islandImage(levelIndex), 0, 0);
 }
