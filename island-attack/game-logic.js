@@ -29,6 +29,25 @@ const GEAR = {
   propeller: { left: 7, right: 11, top: -7, bottom: 8 },
 };
 
+/**
+ * The boss waits in the water beside the island and stretches its neck to bite. It never comes onto
+ * the island. Times are in seconds and speeds in pixels per second.
+ */
+export const BOSS = {
+  homeX: 285,
+  swimSpeed: 45,
+  followSpeed: 40, // How fast it moves up and down to line up with you.
+  waitTime: 2.2,
+  aimTime: 0.7, // The warning: it opens its mouth, and it has already chosen where to bite.
+  biteSpeed: 260,
+  holdTime: 0.15,
+  pullBackSpeed: 200,
+  neckX: -20, // Where the neck starts and where the head rests, from the middle of the body.
+  headX: -32,
+  headHalfSize: 9,
+  neckHalfSize: 3,
+};
+
 /** Every AIMED_EVERY-th salmon swims right at the player, so there's no safe place to stand. */
 const AIMED_EVERY = 3;
 
@@ -46,6 +65,7 @@ export const SALMON_KINDS = {
 /**
  * count: salmon in the level. gap: seconds between salmon. speed: pixels per second.
  * kinds: picked from at random, so repeating a kind makes it more common.
+ * boss: whether the neck-stretching boss is there too.
  * island: how far the island reaches sideways (rx) and up and down (ry) from its middle.
  */
 export const LEVELS = [
@@ -102,7 +122,8 @@ export const LEVELS = [
   },
   {
     count: 45,
-    gap: 0.56,
+    gap: 0.6,
+    boss: true,
     speed: 96,
     kinds: ['fryingPan', 'propeller', 'propeller', 'spoon', 'king'],
     island: { rx: 62, ry: 58 },
@@ -136,11 +157,12 @@ export function createGame(levelIndex, random = Math.random) {
     nextSalmonIn: FIRST_SALMON_DELAY,
     spawned: 0,
     salmon: [],
+    boss: level.boss ? createBoss() : null,
     player: { x: ISLAND_X, y: ISLAND_Y, facing: 'right', walking: false },
   };
 }
 
-/** How many salmon you still have to survive: the ones on screen plus the ones still to come. */
+/** How many salmon you still have to survive, not counting the boss: the ones on screen plus the ones still to come. */
 export function salmonLeft(game) {
   return game.level.count - game.spawned + game.salmon.length;
 }
@@ -175,13 +197,13 @@ export function moveSalmon(salmon, dt) {
   salmon.y = salmon.baseY + wiggle * Math.sin(salmon.phase + salmon.age * 3);
 }
 
-/** box is {left, right, top, bottom}, measured from the middle of the salmon. */
-function isTouchingBox(player, salmon, box) {
+/** box is {left, right, top, bottom}, measured from center. */
+function isTouchingBox(player, center, box) {
   return (
-    player.x + PLAYER_HALF_WIDTH > salmon.x + box.left &&
-    player.x - PLAYER_HALF_WIDTH < salmon.x + box.right &&
-    player.y > salmon.y + box.top &&
-    player.y - PLAYER_HEIGHT < salmon.y + box.bottom
+    player.x + PLAYER_HALF_WIDTH > center.x + box.left &&
+    player.x - PLAYER_HALF_WIDTH < center.x + box.right &&
+    player.y > center.y + box.top &&
+    player.y - PLAYER_HEIGHT < center.y + box.bottom
   );
 }
 
@@ -193,6 +215,106 @@ export function isTouching(player, salmon) {
   return (
     isTouchingBox(player, salmon, body) ||
     (gear !== undefined && isTouchingBox(player, salmon, gear))
+  );
+}
+
+function createBoss() {
+  const x = WIDTH + 45;
+  const y = ISLAND_Y;
+  // action: 'arriving', 'waiting', 'aiming', 'biting', 'holding', 'pullingBack' or 'leaving'.
+  return { x, y, action: 'arriving', timer: 0, target: null, head: { x: x + BOSS.headX, y } };
+}
+
+/** Move the boss's head toward a spot. Returns true when it gets there. */
+function stretchNeck(boss, x, y, speed, dt) {
+  const dx = x - boss.head.x;
+  const dy = y - boss.head.y;
+  const distance = Math.hypot(dx, dy);
+  if (distance <= speed * dt) {
+    boss.head = { x, y };
+    return true;
+  }
+  const part = (speed * dt) / distance;
+  boss.head = { x: boss.head.x + dx * part, y: boss.head.y + dy * part };
+  return false;
+}
+
+/** othersAreDead: whether every other salmon is dead, which sends the boss home. */
+export function updateBoss(boss, player, othersAreDead, dt) {
+  const startAction = (action, timer = 0) => Object.assign(boss, { action, timer });
+  const restHead = () => {
+    boss.head = { x: boss.x + BOSS.headX, y: boss.y };
+  };
+  if (othersAreDead && boss.action !== 'leaving') {
+    startAction('leaving');
+  }
+  boss.timer -= dt;
+
+  switch (boss.action) {
+    case 'arriving':
+      boss.x = Math.max(BOSS.homeX, boss.x - BOSS.swimSpeed * dt);
+      restHead();
+      if (boss.x === BOSS.homeX) {
+        startAction('waiting', BOSS.waitTime / 2);
+      }
+      break;
+    case 'waiting': {
+      const step = BOSS.followSpeed * dt;
+      boss.y += Math.max(-step, Math.min(step, player.y - PLAYER_HEIGHT / 2 - boss.y));
+      restHead();
+      if (boss.timer <= 0) {
+        boss.target = { x: player.x, y: player.y - PLAYER_HEIGHT / 2 };
+        startAction('aiming', BOSS.aimTime);
+      }
+      break;
+    }
+    case 'aiming':
+      if (boss.timer <= 0) {
+        startAction('biting');
+      }
+      break;
+    case 'biting':
+      if (stretchNeck(boss, boss.target.x, boss.target.y, BOSS.biteSpeed, dt)) {
+        startAction('holding', BOSS.holdTime);
+      }
+      break;
+    case 'holding':
+      if (boss.timer <= 0) {
+        startAction('pullingBack');
+      }
+      break;
+    case 'pullingBack':
+      if (stretchNeck(boss, boss.x + BOSS.headX, boss.y, BOSS.pullBackSpeed, dt)) {
+        startAction('waiting', BOSS.waitTime);
+      }
+      break;
+    case 'leaving':
+      if (stretchNeck(boss, boss.x + BOSS.headX, boss.y, BOSS.pullBackSpeed, dt)) {
+        boss.x += BOSS.swimSpeed * dt;
+        restHead();
+      }
+      break;
+  }
+}
+
+/** Evenly spaced spots along the boss's neck, from its body to its head. */
+export function neckSpots(boss) {
+  const start = { x: boss.x + BOSS.neckX, y: boss.y };
+  const dx = boss.head.x - start.x;
+  const dy = boss.head.y - start.y;
+  const count = Math.ceil(Math.hypot(dx, dy) / 4);
+  return Array.from({ length: count }, (_, i) => ({
+    x: start.x + (dx * i) / count,
+    y: start.y + (dy * i) / count,
+  }));
+}
+
+/** The head and the neck both count. The body never gets near enough to touch. */
+export function isBossTouching(player, boss) {
+  const square = half => ({ left: -half, right: half, top: -half, bottom: half });
+  return (
+    isTouchingBox(player, boss.head, square(BOSS.headHalfSize)) ||
+    neckSpots(boss).some(spot => isTouchingBox(player, spot, square(BOSS.neckHalfSize)))
   );
 }
 
@@ -216,7 +338,8 @@ export function movePlayer(player, island, move, dt) {
 
 /**
  * Advance the game by dt seconds. Returns what happened, for sounds and effects:
- * {type: 'salmonDied', x, y, kind}, {type: 'lost'} or {type: 'won'}.
+ * {type: 'salmonDied', x, y, kind}, {type: 'bossAiming'}, {type: 'bossBite'}, {type: 'lost'}
+ * or {type: 'won'}.
  */
 export function updateGame(game, move, dt) {
   const events = [];
@@ -243,10 +366,25 @@ export function updateGame(game, move, dt) {
   }
   game.salmon = game.salmon.filter(salmon => !reachedLeft(salmon));
 
-  if (game.salmon.some(salmon => isTouching(game.player, salmon))) {
+  const { boss, player } = game;
+  if (boss) {
+    const actionBefore = boss.action;
+    updateBoss(boss, player, salmonLeft(game) === 0, dt);
+    if (boss.action !== actionBefore && boss.action === 'aiming') {
+      events.push({ type: 'bossAiming' });
+    } else if (boss.action !== actionBefore && boss.action === 'biting') {
+      events.push({ type: 'bossBite' });
+    }
+  }
+  const bossIsGone = !boss || (boss.action === 'leaving' && boss.x + BOSS.headX > WIDTH + 12);
+
+  const touched =
+    game.salmon.some(salmon => isTouching(player, salmon)) ||
+    (boss !== null && isBossTouching(player, boss));
+  if (touched) {
     game.status = 'lost';
     events.push({ type: 'lost' });
-  } else if (salmonLeft(game) === 0) {
+  } else if (salmonLeft(game) === 0 && bossIsGone) {
     game.status = 'won';
     events.push({ type: 'won' });
   }
@@ -261,6 +399,7 @@ if (typeof module !== 'undefined' && module.exports) {
     STEP,
     LEVELS,
     SALMON_KINDS,
+    BOSS,
     FIRST_SALMON_DELAY,
     islandDistance,
     keepOnIsland,
@@ -269,6 +408,8 @@ if (typeof module !== 'undefined' && module.exports) {
     moveSalmon,
     movePlayer,
     isTouching,
+    updateBoss,
+    isBossTouching,
     updateGame,
   };
 }

@@ -1,5 +1,5 @@
 /** All the pixel art. Each letter in a picture is one pixel, colored by the palette below it. */
-import { WIDTH, HEIGHT, LEVELS, islandDistance } from './game-logic.js';
+import { WIDTH, HEIGHT, LEVELS, BOSS, islandDistance, neckSpots } from './game-logic.js';
 
 const PLAYER_COLORS = {
   k: '#1c1c2e', // outline
@@ -112,6 +112,30 @@ const SPOON_SHAPE = [
   '.kkk.......',
 ];
 const SPOON_COLORS = { k: '#1c1c2e', w: '#ffffff', s: '#b9c3d6', g: '#0b4a1e', G: '#1f9a3f' };
+const BOSS_HEAD_SHAPES = {
+  closed: [
+    '.......',
+    '..DDDD.',
+    '.DMMMMD',
+    'DMkMMMD',
+    'DMMMMMD',
+    'DDDDDMD',
+    'DLLLLLD',
+    '.DDDDD.',
+    '.......',
+  ],
+  open: [
+    '..DDDD.',
+    '.DMMMMD',
+    'DMkMMMD',
+    'DMMMMMD',
+    'DwkwkMD',
+    '.kkkkMD',
+    'DwkwkMD',
+    'DLLLLLD',
+    '.DDDDD.',
+  ],
+};
 const BONES_SHAPE = [
   '.........w.w........',
   '..www..w.w.w.w....w.',
@@ -165,6 +189,15 @@ const SALMON = {
 const FRYING_PAN = makeSprite(FRYING_PAN_SHAPE, FRYING_PAN_COLORS);
 const BIG_FRYING_PAN = makeSprite(FRYING_PAN_SHAPE, FRYING_PAN_COLORS, { scale: 2 });
 const SPOON = makeSprite(SPOON_SHAPE, SPOON_COLORS);
+const BOSS_BODY = makeSprite(
+  SALMON_SHAPE.map(row => row.slice(5).toLowerCase()), // Its head is drawn separately.
+  SALMON_COLORS,
+  { scale: 3 }
+);
+const BOSS_HEADS = {
+  closed: makeSprite(BOSS_HEAD_SHAPES.closed, { ...SALMON_COLORS, w: '#ffffff' }, { scale: 3 }),
+  open: makeSprite(BOSS_HEAD_SHAPES.open, { ...SALMON_COLORS, w: '#ffffff' }, { scale: 3 }),
+};
 const BONES = makeSprite(BONES_SHAPE, { w: '#f4f4ec', k: '#1c1c2e' });
 
 /** (x, y) is the spot between the player's feet. */
@@ -212,6 +245,32 @@ export function drawSalmon(ctx, { kind, x, y, age }, onLand) {
   } else if (kind === 'propeller') {
     drawPropeller(ctx, left + 19, top + 5, age);
   }
+}
+
+export function drawBossBody(ctx, { x, y }) {
+  const left = Math.round(x - BOSS_BODY.width / 2);
+  ctx.drawImage(BOSS_BODY, left, Math.round(y - BOSS_BODY.height / 2));
+}
+
+/** Its neck and head. Drawn apart from the body so they can go over the top of everything else. */
+export function drawBossHead(ctx, boss, time) {
+  const { action, head } = boss;
+  const spots = neckSpots(boss);
+  for (const [color, size] of [
+    [SALMON_COLORS.d, 10],
+    [SALMON_COLORS.m, 6],
+  ]) {
+    ctx.fillStyle = color;
+    for (const { x, y } of spots) {
+      ctx.fillRect(Math.round(x) - size / 2, Math.round(y) - size / 2, size, size);
+    }
+  }
+
+  const image = action === 'aiming' || action === 'biting' ? BOSS_HEADS.open : BOSS_HEADS.closed;
+  const shake = action === 'aiming' ? Math.round(Math.sin(time * 50)) : 0;
+  const left = Math.round(head.x - image.width / 2) + shake;
+  const top = Math.round(head.y - image.height / 2);
+  ctx.drawImage(image, left, top);
 }
 
 /** A dead salmon: bones floating up. age is seconds since it died. */

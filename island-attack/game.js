@@ -9,7 +9,14 @@ import {
   salmonLeft,
   updateGame,
 } from './game-logic.js';
-import { drawBones, drawPlayer, drawSalmon, drawSeaAndIsland } from './art.js';
+import {
+  drawBones,
+  drawBossBody,
+  drawBossHead,
+  drawPlayer,
+  drawSalmon,
+  drawSeaAndIsland,
+} from './art.js';
 import { createControls, STICK_RADIUS } from './controls.js';
 import { drawText } from './font.js';
 import { isMuted, playSound, toggleMute, unlockSound } from './sound.js';
@@ -156,6 +163,9 @@ function handleEvent(event) {
     state.bones.push({ y: event.y, age: 0 });
     return;
   }
+  if (event.type !== 'won' && event.type !== 'lost') {
+    return;
+  }
   state.endedAt = state.time;
   if (event.type === 'won') {
     if (state.levelIndex === LEVELS.length - 1) {
@@ -179,7 +189,11 @@ function update() {
 
 function drawActors() {
   const { game } = state;
+  const { boss } = game;
   const { island } = game.level;
+  if (boss) {
+    drawBossBody(ctx, boss);
+  }
   const actors = game.salmon.map(salmon => ({
     y: salmon.y,
     draw: () => drawSalmon(ctx, salmon, islandDistance(island, salmon.x, salmon.y) < 1.05),
@@ -187,6 +201,12 @@ function drawActors() {
   actors.push({ y: game.player.y, draw: () => drawPlayer(ctx, game.player, game.time) });
   // Things lower on the screen are closer to us, so draw them last.
   actors.sort((a, b) => a.y - b.y).forEach(actor => actor.draw());
+  if (boss) {
+    drawBossHead(ctx, boss, state.time);
+    if (boss.action === 'aiming') {
+      drawText(ctx, '!', boss.head.x, Math.round(boss.head.y) - 32, '#ffe14d', 2);
+    }
+  }
 }
 
 function drawStick() {

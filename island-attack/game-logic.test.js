@@ -3,12 +3,15 @@ const {
   STEP,
   LEVELS,
   SALMON_KINDS,
+  BOSS,
   islandDistance,
   createGame,
   salmonLeft,
   moveSalmon,
   movePlayer,
   isTouching,
+  updateBoss,
+  isBossTouching,
   updateGame,
 } = require('./game-logic');
 
@@ -53,11 +56,18 @@ function stepsUntilHit(game, move, walkSteps) {
     s.x - s.speed * lookAhead * STEP < player.x + reach &&
     Math.abs(s.baseY - player.y) < reach + SALMON_KINDS[s.kind].wiggle;
   const salmon = game.salmon.filter(canMeet).map(s => ({ ...s }));
+  const boss = game.boss && { ...game.boss };
   for (let step = 0; step < lookAhead; step++) {
     movePlayer(player, game.level.island, step < walkSteps ? move : STILL, STEP);
     for (const s of salmon) {
       moveSalmon(s, STEP);
       if (isTouching(player, s)) {
+        return step;
+      }
+    }
+    if (boss) {
+      updateBoss(boss, player, false, STEP);
+      if (isBossTouching(player, boss)) {
         return step;
       }
     }
@@ -187,6 +197,50 @@ describe('winning and losing', () => {
     expect(salmonLeft(game)).toBe(1);
     expect(updateGame(game, STILL, STEP).map(e => e.type)).toEqual(['salmonDied', 'won']);
     expect(game.status).toBe('won');
+  });
+});
+
+describe('the boss', () => {
+  /** Level 10 with no other salmon coming until something changes game.spawned. */
+  function bossGame() {
+    const game = createGame(LEVELS.length - 1, seededRandom(1));
+    game.nextSalmonIn = Infinity;
+    return game;
+  }
+
+  test('is only on the last level', () => {
+    expect(LEVELS.map(level => Boolean(level.boss))).toEqual([...Array(9).fill(false), true]);
+  });
+
+  test('stretches its neck to bite you, but its body stays off the island', () => {
+    const game = bossGame();
+    const { boss, level } = game;
+    const events = [];
+    while (game.status === 'playing') {
+      events.push(...updateGame(game, STILL, STEP).map(event => event.type));
+      expect(boss.x).toBeGreaterThanOrEqual(BOSS.homeX);
+      expect(islandDistance(level.island, boss.x + BOSS.headX, boss.y)).toBeGreaterThan(1.2);
+    }
+    expect(events).toEqual(['bossAiming', 'bossBite', 'lost']);
+    expect(islandDistance(level.island, boss.head.x, boss.head.y)).toBeLessThan(1);
+  });
+
+  test('its neck counts as touching it', () => {
+    const game = bossGame();
+    Object.assign(game.boss, { x: BOSS.homeX, y: 120, head: { x: 90, y: 120 } });
+    expect(isBossTouching({ x: 180, y: 124 }, game.boss)).toBe(true);
+    expect(isBossTouching({ x: 180, y: 150 }, game.boss)).toBe(false);
+  });
+
+  test('goes back to the right side once every other salmon is dead, and then you win', () => {
+    const game = bossGame();
+    Object.assign(game.boss, { x: BOSS.homeX, action: 'waiting', timer: 1 });
+    game.spawned = game.level.count;
+    updateGame(game, STILL, STEP);
+    expect(game.boss.action).toBe('leaving');
+    expect(game.status).toBe('playing');
+    expect(play(game, () => STILL)).toBe('won');
+    expect(game.boss.x).toBeGreaterThan(WIDTH);
   });
 });
 

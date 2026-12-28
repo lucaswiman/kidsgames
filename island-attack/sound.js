@@ -61,6 +61,17 @@ const SOUNDS = {
       'triangle',
       0.15
     ),
+  bossAiming: () =>
+    playNotes(
+      [
+        [90, 0, 0.15],
+        [110, 0.15, 0.15],
+        [90, 0.3, 0.3],
+      ],
+      'sawtooth',
+      0.1
+    ),
+  bossBite: () => playNotes([[600, 0, 0.08]], 'sawtooth', 0.06),
   lost: () =>
     playNotes(
       [
