@@ -196,7 +196,7 @@ function drawActors() {
   const { island } = game.level;
   game.lids.forEach(lid => drawLid(ctx, lid, state.time));
   if (boss) {
-    drawBossBody(ctx, boss);
+    drawBossBody(ctx, boss, state.time);
     boss.bags.forEach(bag => drawBagOnGround(ctx, bag, state.time));
   }
   const actors = game.salmon.map(salmon => ({

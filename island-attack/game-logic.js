@@ -30,8 +30,8 @@ const GEAR = {
 };
 
 /**
- * The boss waits in the water beside the island and stretches its neck to bite. It never comes onto
- * the island. Times are in seconds and speeds in pixels per second.
+ * A boss waits in the water beside the island and never comes onto it. The level 10 boss stretches
+ * its neck to bite. The level 20 boss has wings, and throws bags instead of biting. Times are in seconds and speeds in pixels per second.
  */
 export const BOSS = {
   homeX: 290,
@@ -53,8 +53,8 @@ export const BOSS = {
  * that hurts. Then the bag and its cloud disappear. Times are in seconds.
  */
 export const BAG = {
-  perThrow: 2,
-  throwGap: 0.6, // Between one bag and the next.
+  waitTime: 1.5, // Between one throw and the next.
+  throwTime: 0.4, // How long its mouth stays open to throw.
   flightTime: 0.9,
   smokeTime: 3,
   growTime: 0.35, // How long the cloud takes to puff up, and to shrink away at the end.
@@ -91,7 +91,7 @@ export const SALMON_KINDS = {
 /**
  * count: salmon in the level. gap: seconds between salmon. speed: pixels per second.
  * kinds: picked from at random, so repeating a kind makes it more common.
- * boss: whether the neck-stretching boss is there too. throwsBags: whether it also throws bags.
+ * boss: whether there's a boss too. throwsBags: whether it throws bags instead of biting.
  * lids: where the lids are, from -1 (left or top edge of the island) to 1 (right or bottom edge).
  * island: how far the island reaches sideways (rx) and up and down (ry) from its middle.
  */
@@ -412,8 +412,6 @@ function createBoss(throwsBags) {
     target: null, // Where it's about to bite.
     head: { x: x + BOSS.headX, y },
     throwsBags,
-    throwNext: throwsBags, // It takes turns between throwing and biting.
-    bagsToThrow: 0,
     bags: [], // {fromX, fromY, x, y, age}: thrown from one spot to another, age seconds ago.
   };
 }
@@ -471,34 +469,20 @@ export function updateBoss(boss, player, othersAreDead, dt) {
       const step = BOSS.followSpeed * dt;
       boss.y += Math.max(-step, Math.min(step, player.y - PLAYER_HEIGHT / 2 - boss.y));
       restHead();
-      if (boss.timer <= 0 && boss.throwNext) {
-        boss.throwNext = false;
-        boss.bagsToThrow = BAG.perThrow;
-        startAction('throwing');
+      if (boss.timer <= 0 && boss.throwsBags) {
+        const { x: fromX, y: fromY } = boss.head;
+        boss.bags.push({ fromX, fromY, x: player.x, y: player.y - PLAYER_HEIGHT / 2, age: 0 });
+        startAction('throwing', BAG.throwTime);
       } else if (boss.timer <= 0) {
-        boss.throwNext = boss.throwsBags;
         boss.target = { x: player.x, y: player.y - PLAYER_HEIGHT / 2 };
         startAction('aiming', BOSS.aimTime);
       }
       break;
     }
     case 'throwing':
-      if (boss.timer > 0) {
-        break;
+      if (boss.timer <= 0) {
+        startAction('waiting', BAG.waitTime);
       }
-      if (boss.bagsToThrow === 0) {
-        startAction('waiting', BOSS.waitTime / 2);
-        break;
-      }
-      boss.bagsToThrow -= 1;
-      boss.timer = BAG.throwGap;
-      boss.bags.push({
-        fromX: boss.head.x,
-        fromY: boss.head.y,
-        x: player.x,
-        y: player.y - PLAYER_HEIGHT / 2,
-        age: 0,
-      });
       break;
     case 'aiming':
       if (boss.timer <= 0) {
@@ -617,13 +601,12 @@ export function updateGame(game, move, dt) {
 
   const { boss, player } = game;
   if (boss) {
-    const { action: actionBefore, bagsToThrow } = boss;
+    const actionBefore = boss.action;
     updateBoss(boss, player, salmonLeft(game) === 0, dt);
-    if (boss.bagsToThrow < bagsToThrow) {
-      events.push({ type: 'bagThrown' });
-    }
     if (boss.action !== actionBefore && boss.action === 'aiming') {
       events.push({ type: 'bossAiming' });
+    } else if (boss.action !== actionBefore && boss.action === 'throwing') {
+      events.push({ type: 'bagThrown' });
     } else if (boss.action !== actionBefore && boss.action === 'biting') {
       events.push({ type: 'bossBite' });
     }

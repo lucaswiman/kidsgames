@@ -204,7 +204,7 @@ describe("the level 20 boss's bags", () => {
 
   test('burst into smoke that hurts if you stay where they land', () => {
     const game = bagGame();
-    expect(run(game, 0.1 + BAG.flightTime - 0.05)).toEqual(['bagThrown', 'bagThrown']);
+    expect(run(game, 0.1 + BAG.flightTime - 0.05)).toEqual(['bagThrown']);
     expect(game.status).toBe('playing');
     expect(run(game, 0.5)).toEqual(['lost']);
   });
@@ -221,17 +221,19 @@ describe("the level 20 boss's bags", () => {
     expect(isBossTouching({ x: 100, y: 124 }, boss)).toBe(false);
   });
 
-  test('take turns with biting', () => {
+  test('are thrown one at a time, and this boss never bites', () => {
     const { boss, player } = bagGame();
-    const actions = [];
+    let throws = 0;
     for (let time = 0; time < 14; time += STEP) {
-      const before = boss.action;
+      const { action } = boss;
       updateBoss(boss, player, false, STEP);
-      if (boss.action !== before && ['throwing', 'biting'].includes(boss.action)) {
-        actions.push(boss.action);
+      expect(['waiting', 'throwing']).toContain(boss.action);
+      if (boss.action === 'throwing' && action === 'waiting') {
+        throws += 1;
+        expect(boss.bags.filter(bag => bag.age === 0)).toHaveLength(1);
       }
     }
-    expect(actions.slice(0, 4)).toEqual(['throwing', 'biting', 'throwing', 'biting']);
+    expect(throws).toBeGreaterThan(5);
   });
 });
 

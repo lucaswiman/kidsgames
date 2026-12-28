@@ -134,6 +134,32 @@ const BAG_SHAPE = [
   '.kBBBBBBk.',
   '..kkkkkk..',
 ];
+const BUCKET_SHAPE = [
+  '...kkkkk...',
+  '..k.....k..',
+  '.k.......k.',
+  'kkkkkkkkkkk',
+  'kYYYYYYYYyk',
+  'kkkkkkkkkkk',
+  '.kYYYYYYyk.',
+  '.kYYYYYYyk.',
+  '.kYYYYYYyk.',
+  '..kYYYYyk..',
+  '..kkkkkkk..',
+];
+const PLASTIC_BAG_SHAPE = [
+  '..kk...kk..',
+  '.kwwk.kwwk.',
+  '.kwwkkkwwk.',
+  '.kwwwwwwwk.',
+  'kwwwwswwwsk',
+  'kwswwwwwwsk',
+  'kwwswwwswsk',
+  'kwwwwwswwsk',
+  'kswwwwwwssk',
+  '.kssssssskk',
+  '..kkkkkkk..',
+];
 const LID_SHAPES = {
   closed: [
     '......kkkkkkkk......',
@@ -257,6 +283,16 @@ const BAG_IMAGE = makeSprite(BAG_SHAPE, {
   B: '#7f5329',
   t: '#f4e2b8',
 });
+const BUCKET_IMAGE = makeSprite(
+  BUCKET_SHAPE,
+  { k: '#1c1c2e', Y: '#fff3a0', y: '#e6cf62' },
+  { scale: 2 }
+);
+const PLASTIC_BAG_IMAGE = makeSprite(
+  PLASTIC_BAG_SHAPE,
+  { k: '#1c1c2e', w: '#ffffff', s: '#cfd6e4' },
+  { scale: 2 }
+);
 const LID_COLORS = { k: '#1c1c2e', g: '#7d818f', l: '#b9c3d6', d: '#50535e', o: '#0d0d18' };
 const LID_IMAGES = {
   closed: makeSprite(LID_SHAPES.closed, LID_COLORS),
@@ -320,9 +356,49 @@ export function drawSalmon(ctx, { kind, x, y, age }, onLand) {
   }
 }
 
-export function drawBossBody(ctx, { x, y }) {
+/** A flapping wing that sticks up or hangs down from (x, y), where it joins the body. */
+function drawWing(ctx, x, y, time) {
+  const flap = Math.sin(time * 9); // 1 is all the way up, -1 is all the way down.
+  const reach = 14 + Math.abs(flap) * 30;
+  const direction = flap >= 0 ? -1 : 1;
+  const rows = Math.round(reach / 3);
+  const drawRows = (color, extra) => {
+    ctx.fillStyle = color;
+    for (let row = 0; row < rows; row++) {
+      const part = row / rows;
+      const width = Math.round((30 - part * 20) / 3) * 3;
+      const left = Math.round(x - 15 + part * 16);
+      const top = Math.round(y) + direction * row * 3;
+      ctx.fillRect(left - extra, top - extra, width + extra * 2, 3 + extra * 2);
+    }
+  };
+  drawRows(SALMON_COLORS.d, 3);
+  drawRows(SALMON_COLORS.l, 0);
+  ctx.fillStyle = SALMON_COLORS.m; // Lines between the feathers.
+  for (let row = 1; row < rows; row++) {
+    const part = row / rows;
+    for (const feather of [9, 18]) {
+      if (feather < 27 - part * 20) {
+        const left = Math.round(x - 15 + part * 16) + feather;
+        ctx.fillRect(left, Math.round(y) + direction * row * 3, 3, 3);
+      }
+    }
+  }
+}
+
+/** The level 20 boss also has wings, a bucket on its back and a plastic bag under its belly. */
+export function drawBossBody(ctx, { x, y, throwsBags }, time) {
   const left = Math.round(x - BOSS_BODY.width / 2);
-  ctx.drawImage(BOSS_BODY, left, Math.round(y - BOSS_BODY.height / 2));
+  const top = Math.round(y - BOSS_BODY.height / 2);
+  if (throwsBags) {
+    drawWing(ctx, x + 14, y - 10, time - 0.06); // The far wing, behind the body.
+    ctx.drawImage(PLASTIC_BAG_IMAGE, left + 32, top + BOSS_BODY.height - 8);
+    ctx.drawImage(BUCKET_IMAGE, left + 20, top - BUCKET_IMAGE.height + 4);
+  }
+  ctx.drawImage(BOSS_BODY, left, top);
+  if (throwsBags) {
+    drawWing(ctx, x + 8, y - 4, time);
+  }
 }
 
 /** A round blob with chunky edges. */
