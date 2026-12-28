@@ -43,6 +43,24 @@ test('touching a salmon loses, and takes you to the level select screen', async 
   expect(await screen(page)).toBe('levels');
 });
 
+test('every kind of salmon can be drawn', async ({ page }) => {
+  await startPlaying(page);
+  const errors = await page.evaluate(async () => {
+    const { SALMON_KINDS } = await import('./game-logic.js');
+    const { drawSalmon } = await import('./art.js');
+    const ctx = document.createElement('canvas').getContext('2d');
+    return Object.keys(SALMON_KINDS).flatMap(kind => {
+      try {
+        drawSalmon(ctx, { kind, x: 50, y: 50, age: 0 }, false);
+        return [];
+      } catch (error) {
+        return [`${kind}: ${error.message}`];
+      }
+    });
+  });
+  expect(errors).toEqual([]);
+});
+
 test('arrow keys pick a level, but not a locked one', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('island-attack-unlocked-level', '6'));
   await page.goto(GAME);

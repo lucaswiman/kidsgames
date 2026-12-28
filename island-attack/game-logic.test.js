@@ -161,7 +161,7 @@ describe('winning and losing', () => {
     const { player } = createGame(0);
     const inFront = kind => salmonAt(player.x + 15, player.y - 4, kind);
     expect(isTouching(player, inFront('spoon'))).toBe(true);
-    expect(isTouching(player, inFront('coho'))).toBe(false);
+    expect(isTouching(player, inFront('propeller'))).toBe(false);
     expect(isTouching(player, salmonAt(player.x + 20, player.y - 4))).toBe(false);
   });
 

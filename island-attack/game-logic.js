@@ -30,7 +30,7 @@ const AIMED_EVERY = 3;
  */
 export const SALMON_KINDS = {
   spoon: { speed: 1, wiggle: 0, halfWidth: 8, halfHeight: 3 },
-  coho: { speed: 0.95, wiggle: 18, halfWidth: 8, halfHeight: 3 },
+  propeller: { speed: 0.95, wiggle: 18, halfWidth: 8, halfHeight: 3 },
   sockeye: { speed: 1.6, wiggle: 0, halfWidth: 8, halfHeight: 3 },
   king: { speed: 0.75, wiggle: 0, halfWidth: 15, halfHeight: 6 },
 };
@@ -43,8 +43,8 @@ export const SALMON_KINDS = {
 export const LEVELS = [
   { count: 10, gap: 1.4, speed: 60, kinds: ['spoon'], island: { rx: 100, ry: 74 } },
   { count: 15, gap: 1.15, speed: 66, kinds: ['spoon'], island: { rx: 96, ry: 72 } },
-  { count: 18, gap: 1.05, speed: 70, kinds: ['spoon', 'coho'], island: { rx: 92, ry: 70 } },
-  { count: 22, gap: 0.95, speed: 74, kinds: ['spoon', 'coho'], island: { rx: 72, ry: 76 } },
+  { count: 18, gap: 1.05, speed: 70, kinds: ['spoon', 'propeller'], island: { rx: 92, ry: 70 } },
+  { count: 22, gap: 0.95, speed: 74, kinds: ['spoon', 'propeller'], island: { rx: 72, ry: 76 } },
   {
     count: 25,
     gap: 0.88,
@@ -56,35 +56,35 @@ export const LEVELS = [
     count: 28,
     gap: 0.8,
     speed: 80,
-    kinds: ['spoon', 'coho', 'sockeye'],
+    kinds: ['spoon', 'propeller', 'sockeye'],
     island: { rx: 80, ry: 66 },
   },
   {
     count: 30,
     gap: 0.76,
     speed: 82,
-    kinds: ['spoon', 'spoon', 'coho', 'king'],
+    kinds: ['spoon', 'spoon', 'propeller', 'king'],
     island: { rx: 84, ry: 68 },
   },
   {
     count: 34,
     gap: 0.7,
     speed: 86,
-    kinds: ['spoon', 'coho', 'sockeye', 'king'],
+    kinds: ['spoon', 'propeller', 'sockeye', 'king'],
     island: { rx: 64, ry: 70 },
   },
   {
     count: 38,
     gap: 0.63,
     speed: 90,
-    kinds: ['spoon', 'coho', 'sockeye', 'king'],
+    kinds: ['spoon', 'propeller', 'sockeye', 'king'],
     island: { rx: 78, ry: 60 },
   },
   {
     count: 45,
     gap: 0.56,
     speed: 96,
-    kinds: ['spoon', 'coho', 'coho', 'sockeye', 'king'],
+    kinds: ['spoon', 'propeller', 'propeller', 'sockeye', 'king'],
     island: { rx: 62, ry: 58 },
   },
 ];

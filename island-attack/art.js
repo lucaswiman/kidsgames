@@ -46,18 +46,31 @@ const SALMON_SHAPE = [
   '...DDDllldddd.....dd',
   '......dd..d.........',
 ];
+/** The propeller salmon has no tail, just a shaft for its propeller to spin on. */
+const NO_TAIL_SHAPE = [
+  '........ddd.........',
+  '....DDddddddd.......',
+  '..DDMMmmmmmmddd.....',
+  '.DMkMDmmmmmmmmdd....',
+  'DMMMMDmmmmmmmmmdkk..',
+  'DLLLLDllllllllldkk..',
+  '.DLLLLllllllldd.....',
+  '...DDDllldddd.......',
+  '......dd..d.........',
+];
+const GREEN_WITH_CRIMSON_HEAD = {
+  d: '#0b4a1e',
+  m: '#1f9a3f',
+  l: '#9be88a',
+  D: '#7d0a22',
+  M: '#dc143c',
+  L: '#f0506e',
+  k: '#1c1c2e',
+};
 // D, M and L are the head: the same as d, m and l unless a salmon has its own head colors.
 const SALMON_COLORS = {
-  spoon: {
-    d: '#0b4a1e',
-    m: '#1f9a3f',
-    l: '#9be88a',
-    D: '#7d0a22',
-    M: '#dc143c',
-    L: '#f0506e',
-    k: '#1c1c2e',
-  },
-  coho: { d: '#4b3f8f', m: '#8f86e0', l: '#dcd8ff', k: '#1c1c2e' },
+  spoon: GREEN_WITH_CRIMSON_HEAD,
+  propeller: GREEN_WITH_CRIMSON_HEAD,
   sockeye: { d: '#8f1414', m: '#f03a24', l: '#ff9c5b', k: '#1c1c2e' },
   king: { d: '#2f4a3a', m: '#7c9a5c', l: '#f0c9a0', k: '#1c1c2e' },
 };
@@ -127,7 +140,7 @@ const SALMON = Object.fromEntries(
   Object.entries(SALMON_COLORS).map(([kind, colors]) => [
     kind,
     makeSprite(
-      SALMON_SHAPE,
+      kind === 'propeller' ? NO_TAIL_SHAPE : SALMON_SHAPE,
       { D: colors.d, M: colors.m, L: colors.l, ...colors },
       { scale: kind === 'king' ? 2 : 1 }
     ),
@@ -143,6 +156,17 @@ export function drawPlayer(ctx, { x, y, facing, walking }, time) {
   ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
   ctx.fillRect(Math.round(x) - 5, Math.round(y) - 1, 10, 3);
   ctx.drawImage(image, Math.round(x) - image.width / 2, Math.round(y) - image.height + 1);
+}
+
+/** (x, y) is the middle. Seen from the side, spinning blades look like they grow and shrink. */
+function drawPropeller(ctx, x, y, age) {
+  const bladeLength = [7, 5, 2, 5][Math.floor(age * 16) % 4];
+  ctx.fillStyle = '#1c1c2e';
+  ctx.fillRect(x - 2, y - bladeLength - 1, 4, bladeLength * 2 + 2);
+  ctx.fillStyle = '#ffc93c';
+  ctx.fillRect(x - 1, y - bladeLength, 2, bladeLength * 2);
+  ctx.fillStyle = '#c4452d';
+  ctx.fillRect(x - 1, y - 1, 3, 2);
 }
 
 /** Salmon glide in the water and flop along on land. */
@@ -163,6 +187,8 @@ export function drawSalmon(ctx, { kind, x, y, age }, onLand) {
   ctx.drawImage(image, left, top);
   if (kind === 'spoon') {
     ctx.drawImage(SPOON, left - 5, top - 4);
+  } else if (kind === 'propeller') {
+    drawPropeller(ctx, left + 19, top + 5, age);
   }
 }
 
