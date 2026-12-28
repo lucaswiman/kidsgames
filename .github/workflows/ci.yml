@@ -1,97 +1,14 @@
 name: CI
 
+# Pushes to main are tested by deploy.yml, which won't deploy unless the tests pass.
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+  actions: read
+
 jobs:
-  unit-tests:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Run unit tests
-        run: npm test
-
-  tower-defense-tests:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - name: Install tower-defense dependencies
-        working-directory: tower-defense
-        run: npm ci
-
-      - name: Run tower-defense tests
-        working-directory: tower-defense
-        run: npm test
-
-  slimy-stretch-tests:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - name: Install slimy-stretch dependencies
-        working-directory: slimy-stretch
-        run: npm ci
-
-      - name: Run slimy-stretch tests
-        working-directory: slimy-stretch
-        run: npm test
-
-      - name: Build slimy-stretch
-        working-directory: slimy-stretch
-        run: npm run build
-
-  e2e-tests:
-    runs-on: ubuntu-24.04 # Playwright 1.58 cannot install Chromium on Ubuntu 26.04
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
-
-      - name: Run Playwright tests
-        run: npm run test:e2e
-
-      - name: Upload Playwright report
-        uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
-        with:
-          name: playwright-report
-          path: playwright-report/
-          retention-days: 30
+  tests:
+    uses: ./.github/workflows/tests.yml

@@ -113,6 +113,21 @@ Generate coverage report:
 npm run test:coverage
 ```
 
+Run one game's tests (Bertymon, Island Attack and Lalu share the root Jest setup):
+
+```bash
+npm test -- island-attack/
+```
+
+Tower Defense and Slimy Stretch have their own `package.json`, so run `npm test` in their folders.
+
+### Tests in GitHub Actions
+
+`.github/workflows/tests.yml` only tests the games that changed. `.github/scripts/changed-games.sh`
+decides which those are. **When you add a game, add it to the lists at the top of that script**, or
+its tests won't run. Changes to shared files (such as the root `package.json`) test every game that
+uses them.
+
 ## Best Practices
 
 1. **Use const by default**: Only use `let` when you need to reassign, never use `var`

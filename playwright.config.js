@@ -1,7 +1,7 @@
 const { defineConfig, devices } = require('@playwright/test');
 
 module.exports = defineConfig({
-  testDir: './bertymon',
+  testDir: '.',
   testMatch: '**/*.e2e.test.js',
   timeout: 30000,
   expect: {
