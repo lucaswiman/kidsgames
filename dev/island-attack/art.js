@@ -1,0 +1,194 @@
+/** All the pixel art. Each letter in a picture is one pixel, colored by the palette below it. */
+import { WIDTH, HEIGHT, LEVELS, islandDistance } from './game-logic.js';
+
+const PLAYER_COLORS = {
+  k: '#1c1c2e', // outline
+  h: '#7a4420', // hair
+  s: '#f4bf92', // skin
+  r: '#e23b3b', // shirt
+  R: '#a82232', // shirt shadow
+  b: '#2f55c7', // shorts
+  w: '#ffffff',
+};
+
+const HEAD = {
+  down: ['...kkkkkk...', '..khhhhhhk..', '.khhhhhhhhk.', '.khsssssshk.', '.kskssssksk.'],
+  up: ['...kkkkkk...', '..khhhhhhk..', '.khhhhhhhhk.', '.khhhhhhhhk.', '.khhhhhhhhk.'],
+  right: ['...kkkkkk...', '..khhhhhhk..', '.khhhhhhhhk.', '.khhhssssk..', '.khhssskskk.'],
+};
+const BODY = {
+  down: ['..kssssssk..', '..krrrrrrk..', '.ksrrrrrrsk.', '.ksrrrrrrsk.', '..kRRRRRRk..'],
+  up: ['..khhhhhhk..', '..krrrrrrk..', '.ksrrrrrrsk.', '.ksrrrrrrsk.', '..kRRRRRRk..'],
+  right: ['..khssssk...', '..krrrrrk...', '..krrssrk...', '..krrssrk...', '..kRRRRRk...'],
+};
+const LEGS = {
+  down: [
+    ['..kbbbbbbk..', '..kbbkkbbk..', '..ksk..ksk..', '..kkk..kkk..'],
+    ['..kbbbbbbk..', '..kbbkkbbk..', '..kkk..ksk..', '.......kkk..'],
+    ['..kbbbbbbk..', '..kbbkkbbk..', '..ksk..kkk..', '..kkk.......'],
+  ],
+  right: [
+    ['..kbbbbbk...', '..kbbbbbk...', '...ksksk....', '...kkkkk....'],
+    ['..kbbbbbk...', '.kbbkkbbbk..', '.ksk...ksk..', '.kkk...kkk..'],
+    ['..kbbbbbk...', '...kbbbk....', '...kssk.....', '...kkkk.....'],
+  ],
+};
+LEGS.up = LEGS.down;
+
+const SALMON_SHAPE = [
+  '........ddd.........',
+  '....ddddddddd.....dd',
+  '..ddmmmmmmmmddd..ddd',
+  '.dmkmdmmmmmmmmdddmd.',
+  'dmmmmdmmmmmmmmmmmd..',
+  'dlllldllllllllldddd.',
+  '.dllllllllllldd..ddd',
+  '...dddllldddd.....dd',
+  '......dd..d.........',
+];
+const SALMON_COLORS = {
+  pink: { d: '#c9476f', m: '#ff8fa8', l: '#ffd3d6', k: '#1c1c2e' },
+  coho: { d: '#4b3f8f', m: '#8f86e0', l: '#dcd8ff', k: '#1c1c2e' },
+  sockeye: { d: '#8f1414', m: '#f03a24', l: '#ff9c5b', k: '#1c1c2e' },
+  king: { d: '#2f4a3a', m: '#7c9a5c', l: '#f0c9a0', k: '#1c1c2e' },
+};
+const BONES_SHAPE = [
+  '.........w.w........',
+  '..www..w.w.w.w....w.',
+  '.wkwww.w.w.w.w...ww.',
+  '.wwwwwwwwwwwwwwwww..',
+  '..www..w.w.w.w...ww.',
+  '.......w.w.w.w....w.',
+  '.........w.w........',
+];
+
+function newCanvas(width, height) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  return canvas;
+}
+
+function makeSprite(rows, colors, { flip = false, scale = 1 } = {}) {
+  const width = rows[0].length;
+  const canvas = newCanvas(width * scale, rows.length * scale);
+  const ctx = canvas.getContext('2d');
+  rows.forEach((row, y) => {
+    [...row].forEach((letter, x) => {
+      if (colors[letter]) {
+        ctx.fillStyle = colors[letter];
+        ctx.fillRect((flip ? width - 1 - x : x) * scale, y * scale, scale, scale);
+      }
+    });
+  });
+  return canvas;
+}
+
+function playerFrames(view, flip) {
+  return LEGS[view].map(legs =>
+    makeSprite([...HEAD[view], ...BODY[view], ...legs], PLAYER_COLORS, { flip })
+  );
+}
+
+const PLAYER = {
+  down: playerFrames('down'),
+  up: playerFrames('up'),
+  right: playerFrames('right'),
+  left: playerFrames('right', true),
+};
+const SALMON = Object.fromEntries(
+  Object.entries(SALMON_COLORS).map(([kind, colors]) => [
+    kind,
+    makeSprite(SALMON_SHAPE, colors, { scale: kind === 'king' ? 2 : 1 }),
+  ])
+);
+const BONES = makeSprite(BONES_SHAPE, { w: '#f4f4ec', k: '#1c1c2e' });
+
+/** (x, y) is the spot between the player's feet. */
+export function drawPlayer(ctx, { x, y, facing, walking }, time) {
+  const frame = walking ? 1 + (Math.floor(time * 8) % 2) : 0;
+  const image = PLAYER[facing][frame];
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+  ctx.fillRect(Math.round(x) - 5, Math.round(y) - 1, 10, 3);
+  ctx.drawImage(image, Math.round(x) - image.width / 2, Math.round(y) - image.height + 1);
+}
+
+/** Salmon glide in the water and flop along on land. */
+export function drawSalmon(ctx, { kind, x, y, age }, onLand) {
+  const image = SALMON[kind];
+  const left = Math.round(x - image.width / 2);
+  let top = Math.round(y - image.height / 2);
+  if (onLand) {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+    ctx.fillRect(left + 3, top + image.height - 1, image.width - 6, 2);
+    top -= Math.round(Math.abs(Math.sin(age * 9)) * 3);
+  } else {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)'; // A wake trailing behind the tail.
+    const wake = Math.floor(age * 8) % 3;
+    ctx.fillRect(left + image.width + 2 + wake, top + 3, 5, 1);
+    ctx.fillRect(left + image.width + 1 + wake, top + image.height - 3, 7, 1);
+  }
+  ctx.drawImage(image, left, top);
+}
+
+/** A dead salmon: bones floating up. age is seconds since it died. */
+export function drawBones(ctx, { y, age }) {
+  ctx.globalAlpha = Math.max(0, 1 - age);
+  ctx.drawImage(BONES, 2, Math.round(y - 4 - age * 14));
+  ctx.globalAlpha = 1;
+}
+
+/** A number from 0 to 1 that looks random but is always the same for the same pixel. */
+function speckle(x, y) {
+  const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+  return n - Math.floor(n);
+}
+
+function islandColor(island, x, y) {
+  const wobble = (Math.sin(x * 0.17) + Math.sin(y * 0.23 + x * 0.05)) * 0.012;
+  const distance = islandDistance(island, x, y) + wobble;
+  const dots = speckle(x, y);
+  if (distance < 0.66) {
+    return dots < 0.05 ? '#3f9440' : dots > 0.985 ? '#ffe14d' : '#58b04e';
+  }
+  if (distance < 0.7) {
+    return '#3f9440';
+  }
+  if (distance < 1.05) {
+    return dots < 0.04 ? '#d9b36a' : '#f2d590';
+  }
+  if (distance < 1.08) {
+    return '#c99a55';
+  }
+  if (distance < 1.13) {
+    return '#e8fbff';
+  }
+  return distance < 1.24 ? '#3fa9e0' : null;
+}
+
+const islandImages = LEVELS.map(({ island }) => {
+  const canvas = newCanvas(WIDTH, HEIGHT);
+  const ctx = canvas.getContext('2d');
+  for (let y = 0; y < HEIGHT; y++) {
+    for (let x = 0; x < WIDTH; x++) {
+      const color = islandColor(island, x, y);
+      if (color) {
+        ctx.fillStyle = color;
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+  }
+  return canvas;
+});
+
+export function drawSeaAndIsland(ctx, levelIndex, time) {
+  ctx.fillStyle = '#2383c4';
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.fillStyle = '#4aa8dd';
+  for (let i = 0; i < 70; i++) {
+    const drift = Math.floor(time * 6 + speckle(i, 1) * WIDTH);
+    const x = WIDTH - (drift % (WIDTH + 12));
+    ctx.fillRect(x, Math.floor(speckle(i, 2) * HEIGHT), 4 + Math.floor(speckle(i, 3) * 6), 1);
+  }
+  ctx.drawImage(islandImages[levelIndex], 0, 0);
+}
