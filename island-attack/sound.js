@@ -91,6 +91,15 @@ const SOUNDS = {
       'square',
       0.05
     ),
+  bagThrown: () =>
+    playNotes(
+      [
+        [250, 0, 0.06],
+        [400, 0.06, 0.08],
+      ],
+      'triangle',
+      0.15
+    ),
   bossBite: () => playNotes([[600, 0, 0.08]], 'sawtooth', 0.06),
   lost: () =>
     playNotes(

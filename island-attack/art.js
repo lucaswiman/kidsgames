@@ -1,5 +1,15 @@
 /** All the pixel art. Each letter in a picture is one pixel, colored by the palette below it. */
-import { WIDTH, HEIGHT, LEVELS, BOSS, LID, islandDistance, neckSpots } from './game-logic.js';
+import {
+  BAG,
+  cloudRadius,
+  WIDTH,
+  HEIGHT,
+  LEVELS,
+  BOSS,
+  LID,
+  islandDistance,
+  neckSpots,
+} from './game-logic.js';
 
 const PLAYER_COLORS = {
   k: '#1c1c2e', // outline
@@ -112,6 +122,18 @@ const SPOON_SHAPE = [
   '.kkk.......',
 ];
 const SPOON_COLORS = { k: '#1c1c2e', w: '#ffffff', s: '#b9c3d6', g: '#0b4a1e', G: '#1f9a3f' };
+const BAG_SHAPE = [
+  '...k..k...',
+  '..kbkkbk..',
+  '...kttk...',
+  '..kbbbbk..',
+  '.kbbbbbBk.',
+  'kbbbbbbBBk',
+  'kbbbbbbBBk',
+  'kbbbbbBBBk',
+  '.kBBBBBBk.',
+  '..kkkkkk..',
+];
 const LID_SHAPES = {
   closed: [
     '......kkkkkkkk......',
@@ -229,6 +251,12 @@ const SALMON = {
 const FRYING_PAN = makeSprite(FRYING_PAN_SHAPE, FRYING_PAN_COLORS);
 const BIG_FRYING_PAN = makeSprite(FRYING_PAN_SHAPE, FRYING_PAN_COLORS, { scale: 2 });
 const SPOON = makeSprite(SPOON_SHAPE, SPOON_COLORS);
+const BAG_IMAGE = makeSprite(BAG_SHAPE, {
+  k: '#1c1c2e',
+  b: '#b07a45',
+  B: '#7f5329',
+  t: '#f4e2b8',
+});
 const LID_COLORS = { k: '#1c1c2e', g: '#7d818f', l: '#b9c3d6', d: '#50535e', o: '#0d0d18' };
 const LID_IMAGES = {
   closed: makeSprite(LID_SHAPES.closed, LID_COLORS),
@@ -334,6 +362,45 @@ function drawSmoke(ctx, x, y, { age, pourTime, size }) {
   ctx.globalAlpha = 1;
 }
 
+/** A thrown bag's shadow while it flies, and then its cloud. The dark edge means it hurts. */
+export function drawBagOnGround(ctx, bag, time) {
+  const radius = cloudRadius(bag);
+  if (radius === 0) {
+    const grown = 0.4 + 0.6 * Math.min(1, bag.age / BAG.flightTime);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    drawPuff(ctx, bag.x, bag.y, Math.round((BAG.cloudRadius * grown) / 2) * 2);
+    return;
+  }
+  const puffs = [{ x: bag.x, y: bag.y, size: radius * 0.6 }];
+  for (let i = 0; i < 8; i++) {
+    const angle = (i / 8) * Math.PI * 2 + time * 0.8;
+    const distance = radius * 0.6;
+    const size = radius * (0.36 + 0.06 * Math.sin(time * 6 + i * 2));
+    puffs.push({
+      x: bag.x + Math.cos(angle) * distance,
+      y: bag.y + Math.sin(angle) * distance,
+      size,
+    });
+  }
+  ctx.fillStyle = '#7a2a08';
+  puffs.forEach(({ x, y, size }) => drawPuff(ctx, x, y, Math.round(size / 2) * 2 + 2));
+  puffs.forEach(({ x, y, size }, i) => {
+    ctx.fillStyle = i % 2 === 0 ? '#ffb52e' : '#f7931e';
+    drawPuff(ctx, x, y, Math.round(size / 2) * 2);
+  });
+  ctx.drawImage(BAG_IMAGE, Math.round(bag.x) - 5, Math.round(bag.y) - 5);
+}
+
+export function drawFlyingBag(ctx, { fromX, fromY, x, y, age }) {
+  const part = age / BAG.flightTime;
+  if (part >= 1) {
+    return;
+  }
+  const height = Math.sin(part * Math.PI) * 45;
+  const left = Math.round(fromX + (x - fromX) * part) - 5;
+  ctx.drawImage(BAG_IMAGE, left, Math.round(fromY + (y - fromY) * part - height) - 5);
+}
+
 /** A metal lid in the ground. A closed one leaks a little smoke, so you know to stay away. */
 export function drawLid(ctx, { x, y, action, timer }, time) {
   const left = Math.round(x) - 10;
@@ -383,7 +450,7 @@ export function drawBossHead(ctx, boss, time) {
     }
   }
 
-  const image = action === 'biting' ? BOSS_HEADS.open : BOSS_HEADS.closed;
+  const image = action === 'biting' || action === 'throwing' ? BOSS_HEADS.open : BOSS_HEADS.closed;
   const shake = action === 'aiming' ? Math.round(Math.sin(time * 50)) : 0;
   const left = Math.round(head.x - image.width / 2) + shake;
   const top = Math.round(head.y - image.height / 2);

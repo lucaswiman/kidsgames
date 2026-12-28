@@ -10,9 +10,11 @@ import {
   updateGame,
 } from './game-logic.js';
 import {
+  drawBagOnGround,
   drawBones,
   drawBossBody,
   drawBossHead,
+  drawFlyingBag,
   drawLid,
   drawPlayer,
   drawSalmon,
@@ -195,6 +197,7 @@ function drawActors() {
   game.lids.forEach(lid => drawLid(ctx, lid, state.time));
   if (boss) {
     drawBossBody(ctx, boss);
+    boss.bags.forEach(bag => drawBagOnGround(ctx, bag, state.time));
   }
   const actors = game.salmon.map(salmon => ({
     y: salmon.y,
@@ -205,6 +208,7 @@ function drawActors() {
   actors.sort((a, b) => a.y - b.y).forEach(actor => actor.draw());
   if (boss) {
     drawBossHead(ctx, boss, state.time);
+    boss.bags.forEach(bag => drawFlyingBag(ctx, bag));
     if (boss.action === 'aiming') {
       drawText(ctx, '!', boss.head.x, Math.round(boss.head.y) - 46, '#ffe14d', 2);
     }

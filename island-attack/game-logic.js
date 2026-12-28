@@ -49,6 +49,19 @@ export const BOSS = {
 };
 
 /**
+ * Bags the level 20 boss throws. Each lands where you were standing and bursts into a cloud of smoke
+ * that hurts. Then the bag and its cloud disappear. Times are in seconds.
+ */
+export const BAG = {
+  perThrow: 2,
+  throwGap: 0.6, // Between one bag and the next.
+  flightTime: 0.9,
+  smokeTime: 3,
+  growTime: 0.35, // How long the cloud takes to puff up, and to shrink away at the end.
+  cloudRadius: 20,
+};
+
+/**
  * Lids on the island leak smoke. When you get close, one opens and pours out smoke as a warning, and
  * then a bunch of salmon burst out and spread apart on their way to the left side.
  */
@@ -78,7 +91,7 @@ export const SALMON_KINDS = {
 /**
  * count: salmon in the level. gap: seconds between salmon. speed: pixels per second.
  * kinds: picked from at random, so repeating a kind makes it more common.
- * boss: whether the neck-stretching boss is there too.
+ * boss: whether the neck-stretching boss is there too. throwsBags: whether it also throws bags.
  * lids: where the lids are, from -1 (left or top edge of the island) to 1 (right or bottom edge).
  * island: how far the island reaches sideways (rx) and up and down (ry) from its middle.
  */
@@ -244,6 +257,7 @@ export const LEVELS = [
     gap: 0.5,
     speed: 106,
     boss: true,
+    throwsBags: true,
     kinds: ['fryingPan', 'propeller', 'spoon'],
     island: { rx: 64, ry: 74 },
     lids: [
@@ -286,7 +300,7 @@ export function createGame(levelIndex, random = Math.random) {
       action: 'closed', // 'closed', 'smoking' or 'resting' (it can't open again yet).
       timer: 0,
     })),
-    boss: level.boss ? createBoss() : null,
+    boss: level.boss ? createBoss(Boolean(level.throwsBags)) : null,
     player: { x: ISLAND_X, y: ISLAND_Y, facing: 'right', walking: false },
   };
 }
@@ -386,11 +400,22 @@ export function isTouching(player, salmon) {
   );
 }
 
-function createBoss() {
+function createBoss(throwsBags) {
   const x = WIDTH + 70; // Just out of sight.
   const y = ISLAND_Y;
-  // action: 'arriving', 'waiting', 'aiming', 'biting', 'holding', 'pullingBack' or 'leaving'.
-  return { x, y, action: 'arriving', timer: 0, target: null, head: { x: x + BOSS.headX, y } };
+  return {
+    x,
+    y,
+    // 'arriving', 'waiting', 'throwing', 'aiming', 'biting', 'holding', 'pullingBack' or 'leaving'.
+    action: 'arriving',
+    timer: 0,
+    target: null, // Where it's about to bite.
+    head: { x: x + BOSS.headX, y },
+    throwsBags,
+    throwNext: throwsBags, // It takes turns between throwing and biting.
+    bagsToThrow: 0,
+    bags: [], // {fromX, fromY, x, y, age}: thrown from one spot to another, age seconds ago.
+  };
 }
 
 /** Move the boss's head toward a spot. Returns true when it gets there. */
@@ -407,6 +432,19 @@ function stretchNeck(boss, x, y, speed, dt) {
   return false;
 }
 
+/** How big a bag's cloud of smoke is right now. 0 while the bag is still in the air. */
+export function cloudRadius(bag) {
+  const smokeAge = bag.age - BAG.flightTime;
+  const timeLeft = BAG.smokeTime - smokeAge;
+  const size = Math.min(1, smokeAge / BAG.growTime, timeLeft / BAG.growTime);
+  return BAG.cloudRadius * Math.max(0, size);
+}
+
+function isTouchingCloud(player, bag) {
+  const distance = Math.hypot(player.x - bag.x, player.y - PLAYER_HEIGHT / 2 - bag.y);
+  return cloudRadius(bag) > 0 && distance < cloudRadius(bag) + PLAYER_HALF_WIDTH / 2;
+}
+
 /** othersAreDead: whether every other salmon is dead, which sends the boss home. */
 export function updateBoss(boss, player, othersAreDead, dt) {
   const startAction = (action, timer = 0) => Object.assign(boss, { action, timer });
@@ -417,6 +455,9 @@ export function updateBoss(boss, player, othersAreDead, dt) {
     startAction('leaving');
   }
   boss.timer -= dt;
+  boss.bags = boss.bags
+    .map(bag => ({ ...bag, age: bag.age + dt }))
+    .filter(bag => bag.age < BAG.flightTime + BAG.smokeTime);
 
   switch (boss.action) {
     case 'arriving':
@@ -430,12 +471,35 @@ export function updateBoss(boss, player, othersAreDead, dt) {
       const step = BOSS.followSpeed * dt;
       boss.y += Math.max(-step, Math.min(step, player.y - PLAYER_HEIGHT / 2 - boss.y));
       restHead();
-      if (boss.timer <= 0) {
+      if (boss.timer <= 0 && boss.throwNext) {
+        boss.throwNext = false;
+        boss.bagsToThrow = BAG.perThrow;
+        startAction('throwing');
+      } else if (boss.timer <= 0) {
+        boss.throwNext = boss.throwsBags;
         boss.target = { x: player.x, y: player.y - PLAYER_HEIGHT / 2 };
         startAction('aiming', BOSS.aimTime);
       }
       break;
     }
+    case 'throwing':
+      if (boss.timer > 0) {
+        break;
+      }
+      if (boss.bagsToThrow === 0) {
+        startAction('waiting', BOSS.waitTime / 2);
+        break;
+      }
+      boss.bagsToThrow -= 1;
+      boss.timer = BAG.throwGap;
+      boss.bags.push({
+        fromX: boss.head.x,
+        fromY: boss.head.y,
+        x: player.x,
+        y: player.y - PLAYER_HEIGHT / 2,
+        age: 0,
+      });
+      break;
     case 'aiming':
       if (boss.timer <= 0) {
         startAction('biting');
@@ -477,8 +541,11 @@ export function neckSpots(boss) {
   }));
 }
 
-/** The head and the neck both count. The body never gets near enough to touch. */
+/** The head, the neck and the smoke from its bags all count. The body never gets near enough to touch. */
 export function isBossTouching(player, boss) {
+  if (boss.bags.some(bag => isTouchingCloud(player, bag))) {
+    return true;
+  }
   if (player.x + PLAYER_HALF_WIDTH <= boss.head.x - BOSS.headHalfSize) {
     return false; // The head is always farthest left, so there's no need to check the neck.
   }
@@ -509,7 +576,7 @@ export function movePlayer(player, island, move, dt) {
 
 /**
  * Advance the game by dt seconds. Returns what happened, for sounds and effects:
- * {type: 'salmonDied', x, y, kind}, {type: 'bossAiming'}, {type: 'bossBite'}, {type: 'lidOpened'}, {type: 'lidReleased'}, {type: 'lost'}
+ * {type: 'salmonDied', x, y, kind}, {type: 'bossAiming'}, {type: 'bossBite'}, {type: 'bagThrown'}, {type: 'lidOpened'}, {type: 'lidReleased'}, {type: 'lost'}
  * or {type: 'won'}.
  */
 export function updateGame(game, move, dt) {
@@ -550,8 +617,11 @@ export function updateGame(game, move, dt) {
 
   const { boss, player } = game;
   if (boss) {
-    const actionBefore = boss.action;
+    const { action: actionBefore, bagsToThrow } = boss;
     updateBoss(boss, player, salmonLeft(game) === 0, dt);
+    if (boss.bagsToThrow < bagsToThrow) {
+      events.push({ type: 'bagThrown' });
+    }
     if (boss.action !== actionBefore && boss.action === 'aiming') {
       events.push({ type: 'bossAiming' });
     } else if (boss.action !== actionBefore && boss.action === 'biting') {
@@ -583,6 +653,7 @@ if (typeof module !== 'undefined' && module.exports) {
     SALMON_KINDS,
     BOSS,
     LID,
+    BAG,
     FIRST_SALMON_DELAY,
     islandDistance,
     keepOnIsland,
@@ -593,6 +664,7 @@ if (typeof module !== 'undefined' && module.exports) {
     isTouching,
     updateBoss,
     updateLid,
+    cloudRadius,
     isBossTouching,
     updateGame,
   };

@@ -5,6 +5,7 @@ const {
   SALMON_KINDS,
   BOSS,
   LID,
+  BAG,
   islandDistance,
   createGame,
   salmonLeft,
@@ -13,6 +14,7 @@ const {
   isTouching,
   updateBoss,
   updateLid,
+  cloudRadius,
   isBossTouching,
   updateGame,
 } = require('./game-logic');
@@ -177,6 +179,59 @@ describe('lids', () => {
     expect(heights[0]).toBeLessThan(-30);
     expect(heights[LID.salmonCount - 1]).toBeGreaterThan(30);
     expect(game.status).toBe('playing');
+  });
+});
+
+describe("the level 20 boss's bags", () => {
+  function bagGame() {
+    const game = createGame(19, seededRandom(1));
+    game.nextSalmonIn = Infinity;
+    Object.assign(game.boss, { x: BOSS.homeX, action: 'waiting', timer: 0.1 });
+    return game;
+  }
+
+  function run(game, seconds) {
+    const events = [];
+    for (let time = 0; time < seconds; time += STEP) {
+      events.push(...updateGame(game, STILL, STEP).map(event => event.type));
+    }
+    return events;
+  }
+
+  test('are only thrown on level 20', () => {
+    expect(LEVELS.flatMap((level, i) => (level.throwsBags ? [i + 1] : []))).toEqual([20]);
+  });
+
+  test('burst into smoke that hurts if you stay where they land', () => {
+    const game = bagGame();
+    expect(run(game, 0.1 + BAG.flightTime - 0.05)).toEqual(['bagThrown', 'bagThrown']);
+    expect(game.status).toBe('playing');
+    expect(run(game, 0.5)).toEqual(['lost']);
+  });
+
+  test('disappear after a bit, along with their smoke', () => {
+    const { boss, player } = bagGame();
+    boss.bags = [{ fromX: 240, fromY: 120, x: 100, y: 120, age: BAG.flightTime + 1 }];
+    expect(cloudRadius(boss.bags[0])).toBe(BAG.cloudRadius);
+    expect(isBossTouching({ x: 100, y: 124 }, boss)).toBe(true);
+    for (let time = 0; time < BAG.smokeTime - 1 + 0.05; time += STEP) {
+      updateBoss(boss, player, true, STEP);
+    }
+    expect(boss.bags).toEqual([]);
+    expect(isBossTouching({ x: 100, y: 124 }, boss)).toBe(false);
+  });
+
+  test('take turns with biting', () => {
+    const { boss, player } = bagGame();
+    const actions = [];
+    for (let time = 0; time < 14; time += STEP) {
+      const before = boss.action;
+      updateBoss(boss, player, false, STEP);
+      if (boss.action !== before && ['throwing', 'biting'].includes(boss.action)) {
+        actions.push(boss.action);
+      }
+    }
+    expect(actions.slice(0, 4)).toEqual(['throwing', 'biting', 'throwing', 'biting']);
   });
 });
 
