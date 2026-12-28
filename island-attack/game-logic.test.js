@@ -82,7 +82,7 @@ function dodge(game) {
   return best.move;
 }
 
-function salmonAt(x, y, kind = 'pink') {
+function salmonAt(x, y, kind = 'spoon') {
   return { kind, x, y, baseY: y, speed: 60, age: 0, phase: 0 };
 }
 
@@ -138,9 +138,9 @@ describe('salmon', () => {
 
   test('die when they touch the left side of the screen', () => {
     const game = createGame(0);
-    game.salmon.push(salmonAt(SALMON_KINDS.pink.halfWidth + 0.5, 200));
+    game.salmon.push(salmonAt(SALMON_KINDS.spoon.halfWidth + 0.5, 200));
     expect(updateGame(game, STILL, STEP)).toEqual([
-      expect.objectContaining({ type: 'salmonDied', kind: 'pink' }),
+      expect.objectContaining({ type: 'salmonDied', kind: 'spoon' }),
     ]);
     expect(game.salmon).toHaveLength(0);
   });
@@ -160,7 +160,7 @@ describe('winning and losing', () => {
   test('you win when the last salmon dies', () => {
     const game = createGame(0);
     game.spawned = game.level.count;
-    game.salmon.push(salmonAt(SALMON_KINDS.pink.halfWidth + 0.5, 200));
+    game.salmon.push(salmonAt(SALMON_KINDS.spoon.halfWidth + 0.5, 200));
     expect(salmonLeft(game)).toBe(1);
     expect(updateGame(game, STILL, STEP).map(e => e.type)).toEqual(['salmonDied', 'won']);
     expect(game.status).toBe('won');

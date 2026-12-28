@@ -37,21 +37,48 @@ LEGS.up = LEGS.down;
 
 const SALMON_SHAPE = [
   '........ddd.........',
-  '....ddddddddd.....dd',
-  '..ddmmmmmmmmddd..ddd',
-  '.dmkmdmmmmmmmmdddmd.',
-  'dmmmmdmmmmmmmmmmmd..',
-  'dlllldllllllllldddd.',
-  '.dllllllllllldd..ddd',
-  '...dddllldddd.....dd',
+  '....DDddddddd.....dd',
+  '..DDMMmmmmmmddd..ddd',
+  '.DMkMDmmmmmmmmdddmd.',
+  'DMMMMDmmmmmmmmmmmd..',
+  'DLLLLDllllllllldddd.',
+  '.DLLLLllllllldd..ddd',
+  '...DDDllldddd.....dd',
   '......dd..d.........',
 ];
+// D, M and L are the head: the same as d, m and l unless a salmon has its own head colors.
 const SALMON_COLORS = {
-  pink: { d: '#c9476f', m: '#ff8fa8', l: '#ffd3d6', k: '#1c1c2e' },
+  spoon: {
+    d: '#0b4a1e',
+    m: '#1f9a3f',
+    l: '#9be88a',
+    D: '#7d0a22',
+    M: '#dc143c',
+    L: '#f0506e',
+    k: '#1c1c2e',
+  },
   coho: { d: '#4b3f8f', m: '#8f86e0', l: '#dcd8ff', k: '#1c1c2e' },
   sockeye: { d: '#8f1414', m: '#f03a24', l: '#ff9c5b', k: '#1c1c2e' },
   king: { d: '#2f4a3a', m: '#7c9a5c', l: '#f0c9a0', k: '#1c1c2e' },
 };
+/** The spoon salmon's spoon, held out in front by a green fin (g) that reaches under its chin. */
+const SPOON_SHAPE = [
+  '.kkk.......',
+  'kwwsk......',
+  'kwssk......',
+  'kwssk......',
+  'kwssk......',
+  '.ksk.......',
+  '.kwk.......',
+  '.kwk.......',
+  '.kwk.......',
+  'gggg.......',
+  'gGGGgggggg.',
+  'ggggGGGGGgg',
+  '.kwkggggg..',
+  '.kkk.......',
+];
+const SPOON_COLORS = { k: '#1c1c2e', w: '#ffffff', s: '#b9c3d6', g: '#0b4a1e', G: '#1f9a3f' };
 const BONES_SHAPE = [
   '.........w.w........',
   '..www..w.w.w.w....w.',
@@ -99,9 +126,14 @@ const PLAYER = {
 const SALMON = Object.fromEntries(
   Object.entries(SALMON_COLORS).map(([kind, colors]) => [
     kind,
-    makeSprite(SALMON_SHAPE, colors, { scale: kind === 'king' ? 2 : 1 }),
+    makeSprite(
+      SALMON_SHAPE,
+      { D: colors.d, M: colors.m, L: colors.l, ...colors },
+      { scale: kind === 'king' ? 2 : 1 }
+    ),
   ])
 );
+const SPOON = makeSprite(SPOON_SHAPE, SPOON_COLORS);
 const BONES = makeSprite(BONES_SHAPE, { w: '#f4f4ec', k: '#1c1c2e' });
 
 /** (x, y) is the spot between the player's feet. */
@@ -129,6 +161,9 @@ export function drawSalmon(ctx, { kind, x, y, age }, onLand) {
     ctx.fillRect(left + image.width + 1 + wake, top + image.height - 3, 7, 1);
   }
   ctx.drawImage(image, left, top);
+  if (kind === 'spoon') {
+    ctx.drawImage(SPOON, left - 5, top - 4);
+  }
 }
 
 /** A dead salmon: bones floating up. age is seconds since it died. */
