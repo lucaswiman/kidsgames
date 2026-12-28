@@ -27,6 +27,7 @@ import { isMuted, playSound, toggleMute, unlockSound } from './sound.js';
 const SAVE_KEY = 'island-attack-unlocked-level';
 const END_SCREEN_DELAY = 0.7; // Seconds before a press counts, so nobody skips it by accident.
 const BANNER_TIME = 1.8;
+const BOSS_BANNER_TIME = 3; // Longer, so there's time to read its name.
 const TILES_PER_ROW = 5; // On the level select screen.
 const TILE_SIZE = 32;
 const TILE_GAP = 7;
@@ -326,8 +327,11 @@ function draw() {
     drawMessage('YOU LOSE!', '#ff6b6b', `${go} TO PICK A LEVEL`);
   } else if (game.status === 'won') {
     drawMessage('YOU DID IT!', '#7dff8a', `${go} FOR LEVEL ${state.levelIndex + 2}`);
-  } else if (game.time < BANNER_TIME) {
+  } else if (game.time < (game.level.boss ? BOSS_BANNER_TIME : BANNER_TIME)) {
     drawText(ctx, `LEVEL ${state.levelIndex + 1}`, WIDTH / 2, 48, '#ffe14d', 3);
+    if (game.level.boss) {
+      drawText(ctx, game.level.boss, WIDTH / 2, 76, '#ff6b6b', 2);
+    }
   }
 }
 

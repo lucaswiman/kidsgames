@@ -246,8 +246,11 @@ describe('the boss', () => {
   }
 
   test('is only on levels 10 and 20', () => {
-    const bossLevels = LEVELS.flatMap((level, i) => (level.boss ? [i + 1] : []));
-    expect(bossLevels).toEqual([10, 20]);
+    const bosses = LEVELS.flatMap((level, i) => (level.boss ? [[i + 1, level.boss]] : []));
+    expect(bosses).toEqual([
+      [10, 'SALTY TONGUE'],
+      [20, 'SALIVATOR'],
+    ]);
   });
 
   test('stretches its neck to bite you, but its body stays off the island', () => {

@@ -30,8 +30,8 @@ const GEAR = {
 };
 
 /**
- * A boss waits in the water beside the island and never comes onto it. The level 10 boss stretches
- * its neck to bite. The level 20 boss has wings, and throws bags instead of biting. Times are in seconds and speeds in pixels per second.
+ * A boss waits in the water beside the island and never comes onto it. Salty Tongue (level 10)
+ * stretches its neck to bite. Salivator (level 20) has wings, and throws bags instead of biting. Times are in seconds and speeds in pixels per second.
  */
 export const BOSS = {
   homeX: 290,
@@ -91,7 +91,7 @@ export const SALMON_KINDS = {
 /**
  * count: salmon in the level. gap: seconds between salmon. speed: pixels per second.
  * kinds: picked from at random, so repeating a kind makes it more common.
- * boss: whether there's a boss too. throwsBags: whether it throws bags instead of biting.
+ * boss: the name of the boss, if there is one. throwsBags: whether it throws bags instead of biting.
  * lids: where the lids are, from -1 (left or top edge of the island) to 1 (right or bottom edge).
  * island: how far the island reaches sideways (rx) and up and down (ry) from its middle.
  */
@@ -150,7 +150,7 @@ export const LEVELS = [
   {
     count: 45,
     gap: 0.6,
-    boss: true,
+    boss: 'SALTY TONGUE',
     speed: 96,
     kinds: ['fryingPan', 'propeller', 'propeller', 'spoon', 'king'],
     island: { rx: 62, ry: 58 },
@@ -256,7 +256,7 @@ export const LEVELS = [
     count: 55,
     gap: 0.5,
     speed: 106,
-    boss: true,
+    boss: 'SALIVATOR',
     throwsBags: true,
     kinds: ['fryingPan', 'propeller', 'spoon'],
     island: { rx: 64, ry: 74 },
