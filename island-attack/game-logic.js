@@ -411,6 +411,7 @@ function createBoss(throwsBags) {
     timer: 0,
     target: null, // Where it's about to bite.
     head: { x: x + BOSS.headX, y },
+    homeX: BOSS.homeX + (throwsBags ? 10 : 0), // Leaves room for the level 20 boss's beak.
     throwsBags,
     bags: [], // {fromX, fromY, x, y, age}: thrown from one spot to another, age seconds ago.
   };
@@ -459,9 +460,9 @@ export function updateBoss(boss, player, othersAreDead, dt) {
 
   switch (boss.action) {
     case 'arriving':
-      boss.x = Math.max(BOSS.homeX, boss.x - BOSS.swimSpeed * dt);
+      boss.x = Math.max(boss.homeX, boss.x - BOSS.swimSpeed * dt);
       restHead();
-      if (boss.x === BOSS.homeX) {
+      if (boss.x === boss.homeX) {
         startAction('waiting', BOSS.waitTime / 2);
       }
       break;

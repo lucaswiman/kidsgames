@@ -134,6 +134,33 @@ const BAG_SHAPE = [
   '.kBBBBBBk.',
   '..kkkkkk..',
 ];
+const HAIR_COLORS = { h: '#8f5426', H: '#5f3415' };
+/** The bottom left follows the curve of a salmon's head. */
+const MOHAWK_SHAPE = ['..h..h.h', '.hh.hhhh', '.hHhHhHh', 'hHhHhHh.', 'hh......'];
+const BOSS_MOHAWK_SHAPE = [
+  '..h...h...h.',
+  '.hh..hh..hh.',
+  '.hhh.hhh.hhh',
+  '.hhhhhhhhhhh',
+  'hHhHhHhHhHhH',
+  'HHhHhHhHhHhH',
+];
+const BEAK_COLORS = { k: '#1c1c2e', b: '#9a5f2e', B: '#6e3f1a' };
+const BEAK_SHAPES = {
+  closed: ['......kk', '...kkkbb', '.kkbbbbb', 'kbbbbbbb', 'kkkkkkkk', '.kBBBBBB', '..kkkkkk'],
+  open: [
+    '......kk',
+    '...kkkbb',
+    '.kkbbbbb',
+    'kbbbbbbb',
+    'kkkkkkkk',
+    '........',
+    '........',
+    '.kkkkkkk',
+    '..kBBBBB',
+    '...kkkkk',
+  ],
+};
 const BUCKET_SHAPE = [
   '...kkkkk...',
   '..k.....k..',
@@ -283,6 +310,13 @@ const BAG_IMAGE = makeSprite(BAG_SHAPE, {
   B: '#7f5329',
   t: '#f4e2b8',
 });
+const MOHAWK = makeSprite(MOHAWK_SHAPE, HAIR_COLORS);
+const BIG_MOHAWK = makeSprite(MOHAWK_SHAPE, HAIR_COLORS, { scale: 2 });
+const BOSS_MOHAWK = makeSprite(BOSS_MOHAWK_SHAPE, HAIR_COLORS, { scale: 3 });
+const BEAKS = {
+  closed: makeSprite(BEAK_SHAPES.closed, BEAK_COLORS, { scale: 3 }),
+  open: makeSprite(BEAK_SHAPES.open, BEAK_COLORS, { scale: 3 }),
+};
 const BUCKET_IMAGE = makeSprite(
   BUCKET_SHAPE,
   { k: '#1c1c2e', Y: '#fff3a0', y: '#e6cf62' },
@@ -345,6 +379,11 @@ export function drawSalmon(ctx, { kind, x, y, age }, onLand) {
     ctx.fillRect(left + image.width + 1 + wake, top + image.height - 3, 7, 1);
   }
   ctx.drawImage(image, left, top);
+  if (kind === 'king') {
+    ctx.drawImage(BIG_MOHAWK, left + 4, top - 6);
+  } else {
+    ctx.drawImage(MOHAWK, left + 2, top - 3);
+  }
   if (kind === 'fryingPan') {
     ctx.drawImage(FRYING_PAN, left - 7, top - 4);
   } else if (kind === 'king') {
@@ -386,13 +425,14 @@ function drawWing(ctx, x, y, time) {
   }
 }
 
-/** The level 20 boss also has wings, a bucket on its back and a plastic bag under its belly. */
+/** The level 10 boss has a bucket on its back. The level 20 boss has wings and a plastic bag. */
 export function drawBossBody(ctx, { x, y, throwsBags }, time) {
   const left = Math.round(x - BOSS_BODY.width / 2);
   const top = Math.round(y - BOSS_BODY.height / 2);
   if (throwsBags) {
     drawWing(ctx, x + 14, y - 10, time - 0.06); // The far wing, behind the body.
     ctx.drawImage(PLASTIC_BAG_IMAGE, left + 32, top + BOSS_BODY.height - 8);
+  } else {
     ctx.drawImage(BUCKET_IMAGE, left + 20, top - BUCKET_IMAGE.height + 4);
   }
   ctx.drawImage(BOSS_BODY, left, top);
@@ -526,11 +566,17 @@ export function drawBossHead(ctx, boss, time) {
     }
   }
 
-  const image = action === 'biting' || action === 'throwing' ? BOSS_HEADS.open : BOSS_HEADS.closed;
+  const mouth = action === 'biting' || action === 'throwing' ? 'open' : 'closed';
+  const image = BOSS_HEADS[mouth];
   const shake = action === 'aiming' ? Math.round(Math.sin(time * 50)) : 0;
   const left = Math.round(head.x - image.width / 2) + shake;
   const top = Math.round(head.y - image.height / 2);
   ctx.drawImage(image, left, top);
+  if (boss.throwsBags) {
+    const headTop = top + (mouth === 'open' ? 0 : 6);
+    ctx.drawImage(BOSS_MOHAWK, left + 5, headTop - 15);
+    ctx.drawImage(BEAKS[mouth], left - 12, top + (mouth === 'open' ? 19 : 25));
+  }
 }
 
 /** A dead salmon: bones floating up. age is seconds since it died. */
