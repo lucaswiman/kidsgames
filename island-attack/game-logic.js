@@ -34,18 +34,18 @@ const GEAR = {
  * the island. Times are in seconds and speeds in pixels per second.
  */
 export const BOSS = {
-  homeX: 285,
-  swimSpeed: 45,
+  homeX: 290,
+  swimSpeed: 60,
   followSpeed: 40, // How fast it moves up and down to line up with you.
   waitTime: 2.2,
-  aimTime: 0.7, // The warning: it opens its mouth, and it has already chosen where to bite.
+  aimTime: 0.7, // The warning: it glows, and it has already chosen where to bite.
   biteSpeed: 260,
   holdTime: 0.15,
   pullBackSpeed: 200,
-  neckX: -20, // Where the neck starts and where the head rests, from the middle of the body.
-  headX: -32,
-  headHalfSize: 9,
-  neckHalfSize: 3,
+  neckX: -38, // Where the neck starts and where the head rests, from the middle of the body.
+  headX: -47,
+  headHalfSize: 18,
+  neckHalfSize: 8,
 };
 
 /** Every AIMED_EVERY-th salmon swims right at the player, so there's no safe place to stand. */
@@ -219,7 +219,7 @@ export function isTouching(player, salmon) {
 }
 
 function createBoss() {
-  const x = WIDTH + 45;
+  const x = WIDTH + 70; // Just out of sight.
   const y = ISLAND_Y;
   // action: 'arriving', 'waiting', 'aiming', 'biting', 'holding', 'pullingBack' or 'leaving'.
   return { x, y, action: 'arriving', timer: 0, target: null, head: { x: x + BOSS.headX, y } };
@@ -376,7 +376,7 @@ export function updateGame(game, move, dt) {
       events.push({ type: 'bossBite' });
     }
   }
-  const bossIsGone = !boss || (boss.action === 'leaving' && boss.x + BOSS.headX > WIDTH + 12);
+  const bossIsGone = !boss || (boss.action === 'leaving' && boss.x + BOSS.headX > WIDTH + 21);
 
   const touched =
     game.salmon.some(salmon => isTouching(player, salmon)) ||

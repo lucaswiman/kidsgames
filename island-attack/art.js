@@ -192,11 +192,11 @@ const SPOON = makeSprite(SPOON_SHAPE, SPOON_COLORS);
 const BOSS_BODY = makeSprite(
   SALMON_SHAPE.map(row => row.slice(5).toLowerCase()), // Its head is drawn separately.
   SALMON_COLORS,
-  { scale: 3 }
+  { scale: 6 }
 );
 const BOSS_HEADS = {
-  closed: makeSprite(BOSS_HEAD_SHAPES.closed, { ...SALMON_COLORS, w: '#ffffff' }, { scale: 3 }),
-  open: makeSprite(BOSS_HEAD_SHAPES.open, { ...SALMON_COLORS, w: '#ffffff' }, { scale: 3 }),
+  closed: makeSprite(BOSS_HEAD_SHAPES.closed, { ...SALMON_COLORS, w: '#ffffff' }, { scale: 6 }),
+  open: makeSprite(BOSS_HEAD_SHAPES.open, { ...SALMON_COLORS, w: '#ffffff' }, { scale: 6 }),
 };
 const BONES = makeSprite(BONES_SHAPE, { w: '#f4f4ec', k: '#1c1c2e' });
 
@@ -252,13 +252,32 @@ export function drawBossBody(ctx, { x, y }) {
   ctx.drawImage(BOSS_BODY, left, Math.round(y - BOSS_BODY.height / 2));
 }
 
+/** A pulsing orangish yellow glow: the boss's warning that it's about to bite. */
+function drawGlow(ctx, x, y, time) {
+  const pulse = Math.floor(time * 12) % 2 === 0 ? 0 : 4;
+  for (const [radius, color] of [
+    [42 + pulse, 'rgba(255, 150, 30, 0.45)'],
+    [36 + pulse, 'rgba(255, 175, 40, 0.7)'],
+    [30 + pulse, '#ffc83c'],
+  ]) {
+    ctx.fillStyle = color;
+    for (let row = -radius; row < radius; row += 2) {
+      const half = Math.round(Math.sqrt(radius ** 2 - row ** 2) / 2) * 2;
+      ctx.fillRect(Math.round(x) - half, Math.round(y) + row, half * 2, 2);
+    }
+  }
+}
+
 /** Its neck and head. Drawn apart from the body so they can go over the top of everything else. */
 export function drawBossHead(ctx, boss, time) {
   const { action, head } = boss;
+  if (action === 'aiming') {
+    drawGlow(ctx, head.x, head.y, time);
+  }
   const spots = neckSpots(boss);
   for (const [color, size] of [
-    [SALMON_COLORS.d, 10],
-    [SALMON_COLORS.m, 6],
+    [SALMON_COLORS.d, 24],
+    [SALMON_COLORS.m, 14],
   ]) {
     ctx.fillStyle = color;
     for (const { x, y } of spots) {
@@ -266,7 +285,7 @@ export function drawBossHead(ctx, boss, time) {
     }
   }
 
-  const image = action === 'aiming' || action === 'biting' ? BOSS_HEADS.open : BOSS_HEADS.closed;
+  const image = action === 'biting' ? BOSS_HEADS.open : BOSS_HEADS.closed;
   const shake = action === 'aiming' ? Math.round(Math.sin(time * 50)) : 0;
   const left = Math.round(head.x - image.width / 2) + shake;
   const top = Math.round(head.y - image.height / 2);

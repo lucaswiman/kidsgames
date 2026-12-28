@@ -204,7 +204,7 @@ function drawActors() {
   if (boss) {
     drawBossHead(ctx, boss, state.time);
     if (boss.action === 'aiming') {
-      drawText(ctx, '!', boss.head.x, Math.round(boss.head.y) - 32, '#ffe14d', 2);
+      drawText(ctx, '!', boss.head.x, Math.round(boss.head.y) - 46, '#ffe14d', 2);
     }
   }
 }
