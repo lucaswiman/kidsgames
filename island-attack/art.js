@@ -69,10 +69,36 @@ const GREEN_WITH_CRIMSON_HEAD = {
 };
 // D, M and L are the head: the same as d, m and l unless a salmon has its own head colors.
 const SALMON_COLORS = {
+  fryingPan: GREEN_WITH_CRIMSON_HEAD,
   spoon: GREEN_WITH_CRIMSON_HEAD,
   propeller: GREEN_WITH_CRIMSON_HEAD,
-  sockeye: { d: '#8f1414', m: '#f03a24', l: '#ff9c5b', k: '#1c1c2e' },
   king: { d: '#2f4a3a', m: '#7c9a5c', l: '#f0c9a0', k: '#1c1c2e' },
+};
+/** Held just like the spoon below. */
+const FRYING_PAN_SHAPE = [
+  '..kkkk.......',
+  '.kppppk......',
+  'kpiiiipk.....',
+  'kpiwiipk.....',
+  'kpwiiipk.....',
+  'kpiiiipk.....',
+  '.kppppk......',
+  '..kkkk.......',
+  '..khhk.......',
+  '..gggg.......',
+  '..gGGGgggggg.',
+  '..ggggGGGGGgg',
+  '..khhkgggg...',
+  '..kkkk.......',
+];
+const FRYING_PAN_COLORS = {
+  k: '#1c1c2e',
+  p: '#7d818f',
+  i: '#3a3d49',
+  w: '#c9cedb',
+  h: '#a05a2c',
+  g: '#0b4a1e',
+  G: '#1f9a3f',
 };
 /** The spoon salmon's spoon, held out in front by a green fin (g) that reaches under its chin. */
 const SPOON_SHAPE = [
@@ -146,6 +172,7 @@ const SALMON = Object.fromEntries(
     ),
   ])
 );
+const FRYING_PAN = makeSprite(FRYING_PAN_SHAPE, FRYING_PAN_COLORS);
 const SPOON = makeSprite(SPOON_SHAPE, SPOON_COLORS);
 const BONES = makeSprite(BONES_SHAPE, { w: '#f4f4ec', k: '#1c1c2e' });
 
@@ -185,7 +212,9 @@ export function drawSalmon(ctx, { kind, x, y, age }, onLand) {
     ctx.fillRect(left + image.width + 1 + wake, top + image.height - 3, 7, 1);
   }
   ctx.drawImage(image, left, top);
-  if (kind === 'spoon') {
+  if (kind === 'fryingPan') {
+    ctx.drawImage(FRYING_PAN, left - 7, top - 4);
+  } else if (kind === 'spoon') {
     ctx.drawImage(SPOON, left - 5, top - 4);
   } else if (kind === 'propeller') {
     drawPropeller(ctx, left + 19, top + 5, age);

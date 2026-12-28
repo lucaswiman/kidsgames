@@ -23,6 +23,7 @@ const ISLAND_Y = 124;
  * the pictures. The propeller's blades spin, so it always reaches as far as they do at their longest.
  */
 const GEAR = {
+  fryingPan: { left: -17, right: -9, top: -8, bottom: 5 },
   spoon: { left: -15, right: -10, top: -8, bottom: 5 },
   propeller: { left: 7, right: 11, top: -7, bottom: 8 },
 };
@@ -35,9 +36,9 @@ const AIMED_EVERY = 3;
  * halfWidth/halfHeight: the part of the salmon that can touch you.
  */
 export const SALMON_KINDS = {
-  spoon: { speed: 1, wiggle: 0, halfWidth: 8, halfHeight: 3 },
+  fryingPan: { speed: 1, wiggle: 0, halfWidth: 8, halfHeight: 3 },
   propeller: { speed: 0.95, wiggle: 18, halfWidth: 8, halfHeight: 3 },
-  sockeye: { speed: 1.6, wiggle: 0, halfWidth: 8, halfHeight: 3 },
+  spoon: { speed: 1.6, wiggle: 0, halfWidth: 8, halfHeight: 3 },
   king: { speed: 0.75, wiggle: 0, halfWidth: 15, halfHeight: 6 },
 };
 
@@ -47,50 +48,62 @@ export const SALMON_KINDS = {
  * island: how far the island reaches sideways (rx) and up and down (ry) from its middle.
  */
 export const LEVELS = [
-  { count: 10, gap: 1.4, speed: 60, kinds: ['spoon'], island: { rx: 100, ry: 74 } },
-  { count: 15, gap: 1.15, speed: 66, kinds: ['spoon'], island: { rx: 96, ry: 72 } },
-  { count: 18, gap: 1.05, speed: 70, kinds: ['spoon', 'propeller'], island: { rx: 92, ry: 70 } },
-  { count: 22, gap: 0.95, speed: 74, kinds: ['spoon', 'propeller'], island: { rx: 72, ry: 76 } },
+  { count: 10, gap: 1.4, speed: 60, kinds: ['fryingPan'], island: { rx: 100, ry: 74 } },
+  { count: 15, gap: 1.15, speed: 66, kinds: ['fryingPan'], island: { rx: 96, ry: 72 } },
+  {
+    count: 18,
+    gap: 1.05,
+    speed: 70,
+    kinds: ['fryingPan', 'propeller'],
+    island: { rx: 92, ry: 70 },
+  },
+  {
+    count: 22,
+    gap: 0.95,
+    speed: 74,
+    kinds: ['fryingPan', 'propeller'],
+    island: { rx: 72, ry: 76 },
+  },
   {
     count: 25,
     gap: 0.88,
     speed: 76,
-    kinds: ['spoon', 'spoon', 'sockeye'],
+    kinds: ['fryingPan', 'fryingPan', 'spoon'],
     island: { rx: 96, ry: 62 },
   },
   {
     count: 28,
     gap: 0.8,
     speed: 80,
-    kinds: ['spoon', 'propeller', 'sockeye'],
+    kinds: ['fryingPan', 'propeller', 'spoon'],
     island: { rx: 80, ry: 66 },
   },
   {
     count: 30,
     gap: 0.76,
     speed: 82,
-    kinds: ['spoon', 'spoon', 'propeller', 'king'],
+    kinds: ['fryingPan', 'fryingPan', 'propeller', 'king'],
     island: { rx: 84, ry: 68 },
   },
   {
     count: 34,
     gap: 0.7,
     speed: 86,
-    kinds: ['spoon', 'propeller', 'sockeye', 'king'],
+    kinds: ['fryingPan', 'propeller', 'spoon', 'king'],
     island: { rx: 64, ry: 70 },
   },
   {
     count: 38,
     gap: 0.63,
     speed: 90,
-    kinds: ['spoon', 'propeller', 'sockeye', 'king'],
+    kinds: ['fryingPan', 'propeller', 'spoon', 'king'],
     island: { rx: 78, ry: 60 },
   },
   {
     count: 45,
     gap: 0.56,
     speed: 96,
-    kinds: ['spoon', 'propeller', 'propeller', 'sockeye', 'king'],
+    kinds: ['fryingPan', 'propeller', 'propeller', 'spoon', 'king'],
     island: { rx: 62, ry: 58 },
   },
 ];
@@ -171,7 +184,7 @@ function isTouchingBox(player, salmon, box) {
   );
 }
 
-/** Touching a salmon's body counts, and so does touching its spoon or propeller. */
+/** Touching a salmon's body counts, and so does touching what it carries. */
 export function isTouching(player, salmon) {
   const { halfWidth, halfHeight } = SALMON_KINDS[salmon.kind];
   const body = { left: -halfWidth, right: halfWidth, top: -halfHeight, bottom: halfHeight };

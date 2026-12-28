@@ -82,7 +82,7 @@ function dodge(game) {
   return best.move;
 }
 
-function salmonAt(x, y, kind = 'spoon') {
+function salmonAt(x, y, kind = 'fryingPan') {
   return { kind, x, y, baseY: y, speed: 60, age: 0, phase: 0 };
 }
 
@@ -138,9 +138,9 @@ describe('salmon', () => {
 
   test('die when they touch the left side of the screen', () => {
     const game = createGame(0);
-    game.salmon.push(salmonAt(SALMON_KINDS.spoon.halfWidth + 0.5, 200));
+    game.salmon.push(salmonAt(SALMON_KINDS.fryingPan.halfWidth + 0.5, 200));
     expect(updateGame(game, STILL, STEP)).toEqual([
-      expect.objectContaining({ type: 'salmonDied', kind: 'spoon' }),
+      expect.objectContaining({ type: 'salmonDied', kind: 'fryingPan' }),
     ]);
     expect(game.salmon).toHaveLength(0);
   });
@@ -157,26 +157,27 @@ describe('winning and losing', () => {
     expect(game.time).toBe(time);
   });
 
-  test('touching just the spoon counts, but only for salmon that have one', () => {
+  test('touching just the frying pan or spoon counts, but only for salmon that have one', () => {
     const { player } = createGame(0);
     const inFront = kind => salmonAt(player.x + 15, player.y - 4, kind);
+    expect(isTouching(player, inFront('fryingPan'))).toBe(true);
     expect(isTouching(player, inFront('spoon'))).toBe(true);
     expect(isTouching(player, inFront('propeller'))).toBe(false);
-    expect(isTouching(player, salmonAt(player.x + 20, player.y - 4))).toBe(false);
+    expect(isTouching(player, salmonAt(player.x + 22, player.y - 4))).toBe(false);
   });
 
   test('touching just the propeller counts, but only for salmon that have one', () => {
     const { player } = createGame(0);
     const above = kind => salmonAt(player.x - 9, player.y + 5, kind);
     expect(isTouching(player, above('propeller'))).toBe(true);
-    expect(isTouching(player, above('sockeye'))).toBe(false);
+    expect(isTouching(player, above('spoon'))).toBe(false);
     expect(isTouching(player, salmonAt(player.x - 16, player.y - 4, 'propeller'))).toBe(false);
   });
 
   test('you win when the last salmon dies', () => {
     const game = createGame(0);
     game.spawned = game.level.count;
-    game.salmon.push(salmonAt(SALMON_KINDS.spoon.halfWidth + 0.5, 200));
+    game.salmon.push(salmonAt(SALMON_KINDS.fryingPan.halfWidth + 0.5, 200));
     expect(salmonLeft(game)).toBe(1);
     expect(updateGame(game, STILL, STEP).map(e => e.type)).toEqual(['salmonDied', 'won']);
     expect(game.status).toBe('won');

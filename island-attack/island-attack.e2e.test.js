@@ -35,7 +35,7 @@ test('touching a salmon loses, and takes you to the level select screen', async 
     const { game } = window.islandAttack;
     const { x, y } = game.player;
     const spot = { x: x + 30, y: y - 4, baseY: y - 4 };
-    game.salmon.push({ kind: 'spoon', ...spot, speed: 60, age: 0, phase: 0 });
+    game.salmon.push({ kind: 'fryingPan', ...spot, speed: 60, age: 0, phase: 0 });
   });
   await expect.poll(() => status(page)).toBe('lost');
   await page.waitForTimeout(1200);
