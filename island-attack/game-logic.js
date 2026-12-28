@@ -18,6 +18,9 @@ const HUD_HEIGHT = 16;
 const ISLAND_X = 150;
 const ISLAND_Y = 124;
 
+/** Where the spoon is, measured from the middle of the salmon holding it. Matches the picture. */
+const SPOON = { left: -15, right: -10, top: -8, bottom: 5 };
+
 /** Every AIMED_EVERY-th salmon swims right at the player, so there's no safe place to stand. */
 const AIMED_EVERY = 3;
 
@@ -152,11 +155,23 @@ export function moveSalmon(salmon, dt) {
   salmon.y = salmon.baseY + wiggle * Math.sin(salmon.phase + salmon.age * 3);
 }
 
+/** box is {left, right, top, bottom}, measured from the middle of the salmon. */
+function isTouchingBox(player, salmon, box) {
+  return (
+    player.x + PLAYER_HALF_WIDTH > salmon.x + box.left &&
+    player.x - PLAYER_HALF_WIDTH < salmon.x + box.right &&
+    player.y > salmon.y + box.top &&
+    player.y - PLAYER_HEIGHT < salmon.y + box.bottom
+  );
+}
+
+/** Touching a salmon's body counts, and so does touching its spoon. */
 export function isTouching(player, salmon) {
   const { halfWidth, halfHeight } = SALMON_KINDS[salmon.kind];
+  const body = { left: -halfWidth, right: halfWidth, top: -halfHeight, bottom: halfHeight };
   return (
-    Math.abs(player.x - salmon.x) < PLAYER_HALF_WIDTH + halfWidth &&
-    Math.abs(player.y - PLAYER_HEIGHT / 2 - salmon.y) < PLAYER_HEIGHT / 2 + halfHeight
+    isTouchingBox(player, salmon, body) ||
+    (salmon.kind === 'spoon' && isTouchingBox(player, salmon, SPOON))
   );
 }
 

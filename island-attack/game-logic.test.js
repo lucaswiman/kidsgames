@@ -157,6 +157,14 @@ describe('winning and losing', () => {
     expect(game.time).toBe(time);
   });
 
+  test('touching just the spoon counts, but only for salmon that have one', () => {
+    const { player } = createGame(0);
+    const inFront = kind => salmonAt(player.x + 15, player.y - 4, kind);
+    expect(isTouching(player, inFront('spoon'))).toBe(true);
+    expect(isTouching(player, inFront('coho'))).toBe(false);
+    expect(isTouching(player, salmonAt(player.x + 20, player.y - 4))).toBe(false);
+  });
+
   test('you win when the last salmon dies', () => {
     const game = createGame(0);
     game.spawned = game.level.count;
