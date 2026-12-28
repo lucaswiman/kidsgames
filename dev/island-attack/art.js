@@ -37,21 +37,81 @@ LEGS.up = LEGS.down;
 
 const SALMON_SHAPE = [
   '........ddd.........',
-  '....ddddddddd.....dd',
-  '..ddmmmmmmmmddd..ddd',
-  '.dmkmdmmmmmmmmdddmd.',
-  'dmmmmdmmmmmmmmmmmd..',
-  'dlllldllllllllldddd.',
-  '.dllllllllllldd..ddd',
-  '...dddllldddd.....dd',
+  '....DDddddddd.....dd',
+  '..DDMMmmmmmmddd..ddd',
+  '.DMkMDmmmmmmmmdddmd.',
+  'DMMMMDmmmmmmmmmmmd..',
+  'DLLLLDllllllllldddd.',
+  '.DLLLLllllllldd..ddd',
+  '...DDDllldddd.....dd',
   '......dd..d.........',
 ];
+/** The propeller salmon has no tail, just a shaft for its propeller to spin on. */
+const NO_TAIL_SHAPE = [
+  '........ddd.........',
+  '....DDddddddd.......',
+  '..DDMMmmmmmmddd.....',
+  '.DMkMDmmmmmmmmdd....',
+  'DMMMMDmmmmmmmmmdkk..',
+  'DLLLLDllllllllldkk..',
+  '.DLLLLllllllldd.....',
+  '...DDDllldddd.......',
+  '......dd..d.........',
+];
+/** Green, with a crimson head (D, M and L). */
 const SALMON_COLORS = {
-  pink: { d: '#c9476f', m: '#ff8fa8', l: '#ffd3d6', k: '#1c1c2e' },
-  coho: { d: '#4b3f8f', m: '#8f86e0', l: '#dcd8ff', k: '#1c1c2e' },
-  sockeye: { d: '#8f1414', m: '#f03a24', l: '#ff9c5b', k: '#1c1c2e' },
-  king: { d: '#2f4a3a', m: '#7c9a5c', l: '#f0c9a0', k: '#1c1c2e' },
+  d: '#0b4a1e',
+  m: '#1f9a3f',
+  l: '#9be88a',
+  D: '#7d0a22',
+  M: '#dc143c',
+  L: '#f0506e',
+  k: '#1c1c2e',
 };
+/** Held just like the spoon below. */
+const FRYING_PAN_SHAPE = [
+  '..kkkk.......',
+  '.kppppk......',
+  'kpiiiipk.....',
+  'kpiwiipk.....',
+  'kpwiiipk.....',
+  'kpiiiipk.....',
+  '.kppppk......',
+  '..kkkk.......',
+  '..khhk.......',
+  '..gggg.......',
+  '..gGGGgggggg.',
+  '..ggggGGGGGgg',
+  '..khhkgggg...',
+  '..kkkk.......',
+];
+const FRYING_PAN_COLORS = {
+  k: '#1c1c2e',
+  p: '#7d818f',
+  i: '#3a3d49',
+  w: '#c9cedb',
+  h: '#a05a2c',
+  g: '#0b4a1e',
+  G: '#1f9a3f',
+};
+/** The spoon salmon's spoon, held out in front by a green fin (g) that reaches under its chin. */
+const SPOON_SHAPE = [
+  '.kkk.......',
+  'kwwsk......',
+  'kwssk......',
+  'kwssk......',
+  'kwssk......',
+  '.ksk.......',
+  '.kwk.......',
+  '.kwk.......',
+  '.kwk.......',
+  'gggg.......',
+  'gGGGgggggg.',
+  'ggggGGGGGgg',
+  '.kwkggggg..',
+  '.kkk.......',
+];
+const SPOON_COLORS = { k: '#1c1c2e', w: '#ffffff', s: '#b9c3d6', g: '#0b4a1e', G: '#1f9a3f' };
 const BONES_SHAPE = [
   '.........w.w........',
   '..www..w.w.w.w....w.',
@@ -96,12 +156,15 @@ const PLAYER = {
   right: playerFrames('right'),
   left: playerFrames('right', true),
 };
-const SALMON = Object.fromEntries(
-  Object.entries(SALMON_COLORS).map(([kind, colors]) => [
-    kind,
-    makeSprite(SALMON_SHAPE, colors, { scale: kind === 'king' ? 2 : 1 }),
-  ])
-);
+const SALMON = {
+  fryingPan: makeSprite(SALMON_SHAPE, SALMON_COLORS),
+  spoon: makeSprite(SALMON_SHAPE, SALMON_COLORS),
+  propeller: makeSprite(NO_TAIL_SHAPE, SALMON_COLORS),
+  king: makeSprite(SALMON_SHAPE, SALMON_COLORS, { scale: 2 }),
+};
+const FRYING_PAN = makeSprite(FRYING_PAN_SHAPE, FRYING_PAN_COLORS);
+const BIG_FRYING_PAN = makeSprite(FRYING_PAN_SHAPE, FRYING_PAN_COLORS, { scale: 2 });
+const SPOON = makeSprite(SPOON_SHAPE, SPOON_COLORS);
 const BONES = makeSprite(BONES_SHAPE, { w: '#f4f4ec', k: '#1c1c2e' });
 
 /** (x, y) is the spot between the player's feet. */
@@ -111,6 +174,17 @@ export function drawPlayer(ctx, { x, y, facing, walking }, time) {
   ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
   ctx.fillRect(Math.round(x) - 5, Math.round(y) - 1, 10, 3);
   ctx.drawImage(image, Math.round(x) - image.width / 2, Math.round(y) - image.height + 1);
+}
+
+/** (x, y) is the middle. Seen from the side, spinning blades look like they grow and shrink. */
+function drawPropeller(ctx, x, y, age) {
+  const bladeLength = [7, 5, 2, 5][Math.floor(age * 16) % 4];
+  ctx.fillStyle = '#1c1c2e';
+  ctx.fillRect(x - 2, y - bladeLength - 1, 4, bladeLength * 2 + 2);
+  ctx.fillStyle = '#50535e';
+  ctx.fillRect(x - 1, y - bladeLength, 2, bladeLength * 2);
+  ctx.fillStyle = '#8d919e';
+  ctx.fillRect(x - 1, y - 1, 3, 2);
 }
 
 /** Salmon glide in the water and flop along on land. */
@@ -129,6 +203,15 @@ export function drawSalmon(ctx, { kind, x, y, age }, onLand) {
     ctx.fillRect(left + image.width + 1 + wake, top + image.height - 3, 7, 1);
   }
   ctx.drawImage(image, left, top);
+  if (kind === 'fryingPan') {
+    ctx.drawImage(FRYING_PAN, left - 7, top - 4);
+  } else if (kind === 'king') {
+    ctx.drawImage(BIG_FRYING_PAN, left - 14, top - 8);
+  } else if (kind === 'spoon') {
+    ctx.drawImage(SPOON, left - 5, top - 4);
+  } else if (kind === 'propeller') {
+    drawPropeller(ctx, left + 19, top + 5, age);
+  }
 }
 
 /** A dead salmon: bones floating up. age is seconds since it died. */

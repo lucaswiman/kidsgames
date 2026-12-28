@@ -17,7 +17,9 @@ import { isMuted, playSound, toggleMute, unlockSound } from './sound.js';
 const SAVE_KEY = 'island-attack-unlocked-level';
 const END_SCREEN_DELAY = 0.7; // Seconds before a press counts, so nobody skips it by accident.
 const BANNER_TIME = 1.8;
-const LEVEL_PICKER_Y = 128;
+const TILES_PER_ROW = 5; // On the level select screen.
+const TILE_SIZE = 44;
+const TILE_GAP = 10;
 const TOUCH_DEVICE = window.matchMedia('(pointer: coarse)').matches;
 
 const canvas = document.getElementById('game');
@@ -45,7 +47,7 @@ function unlock(levelIndex) {
 
 const unlockedAtStart = loadUnlocked();
 const state = {
-  screen: 'title', // 'title', 'playing' or 'finished' (beat the last level)
+  screen: 'title', // 'title', 'levels' (level select), 'playing' or 'finished' (beat the last level)
   unlocked: unlockedAtStart, // Index of the highest level you can start from.
   levelIndex: unlockedAtStart,
   game: createGame(unlockedAtStart),
@@ -63,30 +65,47 @@ function startLevel(levelIndex) {
   playSound('start');
 }
 
-function goToTitle() {
-  state.screen = 'title';
+function showScreen(screen) {
+  state.screen = screen;
   state.game = createGame(state.levelIndex);
   state.bones = [];
 }
 
-function pickLevel(change) {
-  const picked = state.levelIndex + change;
-  if (picked >= 0 && picked <= state.unlocked) {
-    state.levelIndex = picked;
-    state.game = createGame(picked);
-  }
+/** Top left corner of a level's button on the level select screen. */
+function tilePosition(levelIndex) {
+  const rowWidth = TILES_PER_ROW * (TILE_SIZE + TILE_GAP) - TILE_GAP;
+  return {
+    x: (WIDTH - rowWidth) / 2 + (levelIndex % TILES_PER_ROW) * (TILE_SIZE + TILE_GAP),
+    y: 72 + Math.floor(levelIndex / TILES_PER_ROW) * (TILE_SIZE + TILE_GAP),
+  };
 }
 
-/** Which way a press on the title screen changes the level: -1, 1, or 0 to start playing. */
-function levelChange({ code, point }) {
-  if (code) {
-    return { ArrowLeft: -1, ArrowRight: 1 }[code] || 0;
+/** Tap a level to play it, or choose one with the arrow keys and press space. */
+function onLevelSelectPress({ code, point }) {
+  if (point) {
+    const tapped = LEVELS.findIndex((_, i) => {
+      const { x, y } = tilePosition(i);
+      return point.x >= x && point.x < x + TILE_SIZE && point.y >= y && point.y < y + TILE_SIZE;
+    });
+    if (tapped !== -1 && tapped <= state.unlocked) {
+      startLevel(tapped);
+    }
+    return;
   }
-  if (Math.abs(point.y - LEVEL_PICKER_Y - 7) > 20) {
-    return 0;
+  if (code === 'Space' || code === 'Enter') {
+    startLevel(state.levelIndex);
+    return;
   }
-  const fromMiddle = point.x - WIDTH / 2;
-  return Math.abs(fromMiddle) > 40 && Math.abs(fromMiddle) < 100 ? Math.sign(fromMiddle) : 0;
+  const steps = {
+    ArrowLeft: -1,
+    ArrowRight: 1,
+    ArrowUp: -TILES_PER_ROW,
+    ArrowDown: TILES_PER_ROW,
+  };
+  const picked = state.levelIndex + (steps[code] || 0);
+  if (picked >= 0 && picked <= state.unlocked) {
+    state.levelIndex = picked;
+  }
 }
 
 function onPress(press) {
@@ -98,12 +117,13 @@ function onPress(press) {
   }
   const isGo = Boolean(point) || code === 'Space' || code === 'Enter';
 
+  if (state.screen === 'levels') {
+    onLevelSelectPress(press);
+    return;
+  }
   if (state.screen === 'title') {
-    const change = levelChange(press);
-    if (change) {
-      pickLevel(change);
-    } else if (isGo) {
-      startLevel(state.levelIndex);
+    if (isGo) {
+      showScreen('levels');
     }
     return;
   }
@@ -111,9 +131,9 @@ function onPress(press) {
     return;
   }
   if (state.screen === 'finished') {
-    goToTitle();
+    showScreen('title');
   } else if (state.game.status === 'lost') {
-    startLevel(state.levelIndex);
+    showScreen('levels');
   } else if (state.game.status === 'won') {
     startLevel(state.levelIndex + 1);
   }
@@ -210,25 +230,40 @@ function drawMessage(title, color, hint) {
   }
 }
 
-/** A chunky triangle pointing left (-1) or right (1). */
-function drawArrow(x, y, direction) {
-  ctx.fillStyle = '#ffe14d';
-  for (let i = 0; i < 7; i++) {
-    ctx.fillRect(x - direction * i, y + 7 - i, 1, i * 2 + 1);
-  }
+function drawPadlock(x, y) {
+  ctx.fillStyle = '#7a7f99';
+  ctx.fillRect(x + 2, y, 8, 2);
+  ctx.fillRect(x + 2, y, 2, 7);
+  ctx.fillRect(x + 8, y, 2, 7);
+  ctx.fillRect(x, y + 6, 12, 9);
+}
+
+function drawLevelSelect() {
+  ctx.fillStyle = 'rgba(16, 24, 58, 0.45)';
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  drawText(ctx, 'PICK A LEVEL', WIDTH / 2, 30, '#ffe14d', 3);
+  LEVELS.forEach((_, i) => {
+    const { x, y } = tilePosition(i);
+    const locked = i > state.unlocked;
+    if (i === state.levelIndex) {
+      ctx.fillStyle = '#ffe14d';
+      ctx.fillRect(x - 3, y - 3, TILE_SIZE + 6, TILE_SIZE + 6);
+    }
+    ctx.fillStyle = locked ? '#2a3154' : '#2f9e5b';
+    ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+    if (locked) {
+      drawPadlock(x + TILE_SIZE / 2 - 6, y + TILE_SIZE / 2 - 8);
+    } else {
+      drawText(ctx, String(i + 1), x + TILE_SIZE / 2, y + 12, '#ffffff', 3);
+    }
+  });
+  const help = TOUCH_DEVICE ? 'TAP A LEVEL TO PLAY' : 'ARROWS TO PICK - SPACE TO PLAY';
+  drawText(ctx, help, WIDTH / 2, 194);
 }
 
 function drawTitle() {
-  const { levelIndex, unlocked } = state;
   drawText(ctx, 'ISLAND ATTACK', WIDTH / 2, 34, '#ffe14d', 3);
   drawText(ctx, 'A GAME BY BERTY', WIDTH / 2, 64);
-  drawText(ctx, `LEVEL ${levelIndex + 1}`, WIDTH / 2, LEVEL_PICKER_Y, '#ffffff', 2);
-  if (levelIndex > 0) {
-    drawArrow(WIDTH / 2 - 66, LEVEL_PICKER_Y, -1);
-  }
-  if (levelIndex < unlocked) {
-    drawArrow(WIDTH / 2 + 66, LEVEL_PICKER_Y, 1);
-  }
   if (state.time % 1 < 0.7) {
     drawText(ctx, TOUCH_DEVICE ? 'TAP TO PLAY' : 'PRESS SPACE TO PLAY', WIDTH / 2, 156);
   }
@@ -240,6 +275,11 @@ function drawTitle() {
 function draw() {
   const { game, screen, time } = state;
   drawSeaAndIsland(ctx, state.levelIndex, time);
+  if (screen === 'levels') {
+    drawLevelSelect();
+    drawSpeaker();
+    return;
+  }
   if (screen === 'title') {
     drawPlayer(ctx, { ...game.player, y: 112, facing: 'down', walking: false }, time);
     drawTitle();
@@ -257,7 +297,7 @@ function draw() {
   if (screen === 'finished') {
     drawMessage('YOU WIN!', '#ffe14d', 'YOU BEAT EVERY LEVEL!');
   } else if (game.status === 'lost') {
-    drawMessage('YOU LOSE!', '#ff6b6b', `${go} TO TRY AGAIN`);
+    drawMessage('YOU LOSE!', '#ff6b6b', `${go} TO PICK A LEVEL`);
   } else if (game.status === 'won') {
     drawMessage('YOU DID IT!', '#7dff8a', `${go} FOR LEVEL ${state.levelIndex + 2}`);
   } else if (game.time < BANNER_TIME) {
