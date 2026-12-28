@@ -117,7 +117,7 @@ describe('salmon', () => {
     }
     const [salmon] = game.salmon;
     const startX = salmon.x;
-    expect(startX).toBeGreaterThan(WIDTH - 5);
+    expect(startX).toBeGreaterThan(WIDTH);
     updateGame(game, STILL, STEP);
     expect(salmon.x).toBeLessThan(startX);
   });
@@ -164,6 +164,12 @@ describe('winning and losing', () => {
     expect(isTouching(player, inFront('spoon'))).toBe(true);
     expect(isTouching(player, inFront('propeller'))).toBe(false);
     expect(isTouching(player, salmonAt(player.x + 22, player.y - 4))).toBe(false);
+  });
+
+  test('touching just the big frying pan counts', () => {
+    const { player } = createGame(0);
+    expect(isTouching(player, salmonAt(player.x + 30, player.y - 4, 'king'))).toBe(true);
+    expect(isTouching(player, salmonAt(player.x + 39, player.y - 4, 'king'))).toBe(false);
   });
 
   test('touching just the propeller counts, but only for salmon that have one', () => {

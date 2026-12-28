@@ -24,6 +24,7 @@ const ISLAND_Y = 124;
  */
 const GEAR = {
   fryingPan: { left: -17, right: -9, top: -8, bottom: 5 },
+  king: { left: -34, right: -18, top: -17, bottom: 10 }, // A big frying pan.
   spoon: { left: -15, right: -10, top: -8, bottom: 5 },
   propeller: { left: 7, right: 11, top: -7, bottom: 8 },
 };
@@ -157,7 +158,7 @@ function spawnSalmon(game) {
 
   const salmon = {
     kind: kindName,
-    x: WIDTH + kind.halfWidth,
+    x: WIDTH + Math.max(kind.halfWidth, -(GEAR[kindName]?.left ?? 0)), // Just out of sight.
     y: baseY,
     baseY,
     speed: level.speed * kind.speed,

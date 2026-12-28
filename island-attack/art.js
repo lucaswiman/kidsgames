@@ -58,7 +58,8 @@ const NO_TAIL_SHAPE = [
   '...DDDllldddd.......',
   '......dd..d.........',
 ];
-const GREEN_WITH_CRIMSON_HEAD = {
+/** Green, with a crimson head (D, M and L). */
+const SALMON_COLORS = {
   d: '#0b4a1e',
   m: '#1f9a3f',
   l: '#9be88a',
@@ -66,13 +67,6 @@ const GREEN_WITH_CRIMSON_HEAD = {
   M: '#dc143c',
   L: '#f0506e',
   k: '#1c1c2e',
-};
-// D, M and L are the head: the same as d, m and l unless a salmon has its own head colors.
-const SALMON_COLORS = {
-  fryingPan: GREEN_WITH_CRIMSON_HEAD,
-  spoon: GREEN_WITH_CRIMSON_HEAD,
-  propeller: GREEN_WITH_CRIMSON_HEAD,
-  king: { d: '#2f4a3a', m: '#7c9a5c', l: '#f0c9a0', k: '#1c1c2e' },
 };
 /** Held just like the spoon below. */
 const FRYING_PAN_SHAPE = [
@@ -162,17 +156,14 @@ const PLAYER = {
   right: playerFrames('right'),
   left: playerFrames('right', true),
 };
-const SALMON = Object.fromEntries(
-  Object.entries(SALMON_COLORS).map(([kind, colors]) => [
-    kind,
-    makeSprite(
-      kind === 'propeller' ? NO_TAIL_SHAPE : SALMON_SHAPE,
-      { D: colors.d, M: colors.m, L: colors.l, ...colors },
-      { scale: kind === 'king' ? 2 : 1 }
-    ),
-  ])
-);
+const SALMON = {
+  fryingPan: makeSprite(SALMON_SHAPE, SALMON_COLORS),
+  spoon: makeSprite(SALMON_SHAPE, SALMON_COLORS),
+  propeller: makeSprite(NO_TAIL_SHAPE, SALMON_COLORS),
+  king: makeSprite(SALMON_SHAPE, SALMON_COLORS, { scale: 2 }),
+};
 const FRYING_PAN = makeSprite(FRYING_PAN_SHAPE, FRYING_PAN_COLORS);
+const BIG_FRYING_PAN = makeSprite(FRYING_PAN_SHAPE, FRYING_PAN_COLORS, { scale: 2 });
 const SPOON = makeSprite(SPOON_SHAPE, SPOON_COLORS);
 const BONES = makeSprite(BONES_SHAPE, { w: '#f4f4ec', k: '#1c1c2e' });
 
@@ -214,6 +205,8 @@ export function drawSalmon(ctx, { kind, x, y, age }, onLand) {
   ctx.drawImage(image, left, top);
   if (kind === 'fryingPan') {
     ctx.drawImage(FRYING_PAN, left - 7, top - 4);
+  } else if (kind === 'king') {
+    ctx.drawImage(BIG_FRYING_PAN, left - 14, top - 8);
   } else if (kind === 'spoon') {
     ctx.drawImage(SPOON, left - 5, top - 4);
   } else if (kind === 'propeller') {
