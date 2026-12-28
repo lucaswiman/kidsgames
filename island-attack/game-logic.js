@@ -34,7 +34,7 @@ const GEAR = {
  * stretches its neck to bite. Salivator (level 20) has wings, and throws bags instead of biting. Times are in seconds and speeds in pixels per second.
  */
 export const BOSS = {
-  homeX: 290,
+  homeX: 302, // Far enough out that a resting tongue or beak doesn't reach the island.
   swimSpeed: 60,
   followSpeed: 40, // How fast it moves up and down to line up with you.
   waitTime: 2.2,
@@ -46,6 +46,8 @@ export const BOSS = {
   headX: -47,
   headHalfSize: 18,
   neckHalfSize: 8,
+  // Salty Tongue's tongue always sticks out. Measured from the middle of its head.
+  tongue: { left: -36, right: -18, top: 0, bottom: 19 },
 };
 
 /**
@@ -411,7 +413,6 @@ function createBoss(throwsBags) {
     timer: 0,
     target: null, // Where it's about to bite.
     head: { x: x + BOSS.headX, y },
-    homeX: BOSS.homeX + (throwsBags ? 10 : 0), // Leaves room for the level 20 boss's beak.
     throwsBags,
     bags: [], // {fromX, fromY, x, y, age}: thrown from one spot to another, age seconds ago.
   };
@@ -460,9 +461,9 @@ export function updateBoss(boss, player, othersAreDead, dt) {
 
   switch (boss.action) {
     case 'arriving':
-      boss.x = Math.max(boss.homeX, boss.x - BOSS.swimSpeed * dt);
+      boss.x = Math.max(BOSS.homeX, boss.x - BOSS.swimSpeed * dt);
       restHead();
-      if (boss.x === boss.homeX) {
+      if (boss.x === BOSS.homeX) {
         startAction('waiting', BOSS.waitTime / 2);
       }
       break;
@@ -526,13 +527,16 @@ export function neckSpots(boss) {
   }));
 }
 
-/** The head, the neck and the smoke from its bags all count. The body never gets near enough to touch. */
+/** The head, neck and tongue all count, and so does the smoke from bags. The body never gets near enough to touch. */
 export function isBossTouching(player, boss) {
   if (boss.bags.some(bag => isTouchingCloud(player, bag))) {
     return true;
   }
+  if (!boss.throwsBags && isTouchingBox(player, boss.head, BOSS.tongue)) {
+    return true;
+  }
   if (player.x + PLAYER_HALF_WIDTH <= boss.head.x - BOSS.headHalfSize) {
-    return false; // The head is always farthest left, so there's no need to check the neck.
+    return false; // The neck is always to the right of the head, so there's no need to check it.
   }
   const square = half => ({ left: -half, right: half, top: -half, bottom: half });
   return (

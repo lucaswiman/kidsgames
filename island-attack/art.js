@@ -145,6 +145,8 @@ const BOSS_MOHAWK_SHAPE = [
   'hHhHhHhHhHhH',
   'HHhHhHhHhHhH',
 ];
+const TONGUE_COLORS = { k: '#7d0a22', p: '#ff8fa8', P: '#d9597c' };
+const TONGUE_SHAPE = ['..kkkkkkk', '.kppppppp', 'kppPPPPPP', 'kpppppppp', 'kpppkkkkk', '.kkk.....'];
 const BEAK_COLORS = { k: '#1c1c2e', b: '#9a5f2e', B: '#6e3f1a' };
 const BEAK_SHAPES = {
   closed: ['......kk', '...kkkbb', '.kkbbbbb', 'kbbbbbbb', 'kkkkkkkk', '.kBBBBBB', '..kkkkkk'],
@@ -313,6 +315,7 @@ const BAG_IMAGE = makeSprite(BAG_SHAPE, {
 const MOHAWK = makeSprite(MOHAWK_SHAPE, HAIR_COLORS);
 const BIG_MOHAWK = makeSprite(MOHAWK_SHAPE, HAIR_COLORS, { scale: 2 });
 const BOSS_MOHAWK = makeSprite(BOSS_MOHAWK_SHAPE, HAIR_COLORS, { scale: 3 });
+const TONGUE = makeSprite(TONGUE_SHAPE, TONGUE_COLORS, { scale: 3 });
 const BEAKS = {
   closed: makeSprite(BEAK_SHAPES.closed, BEAK_COLORS, { scale: 3 }),
   open: makeSprite(BEAK_SHAPES.open, BEAK_COLORS, { scale: 3 }),
@@ -576,6 +579,8 @@ export function drawBossHead(ctx, boss, time) {
     const headTop = top + (mouth === 'open' ? 0 : 6);
     ctx.drawImage(BOSS_MOHAWK, left + 5, headTop - 15);
     ctx.drawImage(BEAKS[mouth], left - 12, top + (mouth === 'open' ? 19 : 25));
+  } else {
+    ctx.drawImage(TONGUE, left - 15, top + 28);
   }
 }
 

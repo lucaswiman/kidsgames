@@ -273,6 +273,17 @@ describe('the boss', () => {
     expect(isBossTouching({ x: 180, y: 150 }, game.boss)).toBe(false);
   });
 
+  test("Salty Tongue's tongue counts, but can't reach the island while it rests", () => {
+    const { boss, level } = bossGame();
+    Object.assign(boss, { x: BOSS.homeX, head: { x: 150, y: 120 } });
+    const atTongue = { x: 150 - 30, y: 120 + 14 };
+    expect(isBossTouching(atTongue, boss)).toBe(true);
+    expect(isBossTouching(atTongue, { ...boss, throwsBags: true })).toBe(false);
+
+    const tip = BOSS.homeX + BOSS.headX + BOSS.tongue.left;
+    expect(islandDistance(level.island, tip - 4, 124)).toBeGreaterThan(1);
+  });
+
   test('goes back to the right side once every other salmon is dead, and then you win', () => {
     const game = bossGame();
     Object.assign(game.boss, { x: BOSS.homeX, action: 'waiting', timer: 1 });
