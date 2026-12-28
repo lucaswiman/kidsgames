@@ -3,15 +3,22 @@ const { test, expect } = require('@playwright/test');
 const GAME = '/island-attack/index.html';
 
 const player = page => page.evaluate(() => ({ ...window.islandAttack.game.player }));
+/** From the title screen, through the level select screen, into the level. */
+async function startPlaying(page) {
+  await page.goto(GAME);
+  await page.keyboard.press('Space');
+  expect(await screen(page)).toBe('levels');
+  await page.keyboard.press('Space');
+  expect(await screen(page)).toBe('playing');
+}
+
 const status = page => page.evaluate(() => window.islandAttack.game.status);
 const screen = page => page.evaluate(() => window.islandAttack.screen);
 
 test('arrow keys move you', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto(GAME);
-  await page.keyboard.press('Space');
-  await expect.poll(() => screen(page)).toBe('playing');
+  await startPlaying(page);
   const start = await player(page);
 
   await page.keyboard.down('ArrowLeft');
@@ -21,9 +28,8 @@ test('arrow keys move you', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('touching a salmon loses, and you can try again', async ({ page }) => {
-  await page.goto(GAME);
-  await page.keyboard.press('Space');
+test('touching a salmon loses, and takes you to the level select screen', async ({ page }) => {
+  await startPlaying(page);
   // Standing still always loses. Bring a salmon close to make it quick.
   await page.evaluate(() => {
     const { game } = window.islandAttack;
@@ -34,16 +40,38 @@ test('touching a salmon loses, and you can try again', async ({ page }) => {
   await expect.poll(() => status(page)).toBe('lost');
   await page.waitForTimeout(1200);
   await page.keyboard.press('Space');
-  await expect.poll(() => status(page)).toBe('playing');
+  expect(await screen(page)).toBe('levels');
+});
+
+test('arrow keys pick a level, but not a locked one', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('island-attack-unlocked-level', '6'));
+  await page.goto(GAME);
+  await page.keyboard.press('Space');
+  const levelIndex = () => page.evaluate(() => window.islandAttack.levelIndex);
+  expect(await levelIndex()).toBe(6);
+  await page.keyboard.press('ArrowRight');
+  expect(await levelIndex()).toBe(6);
+  await page.keyboard.press('ArrowUp');
+  expect(await levelIndex()).toBe(1);
+  await page.keyboard.press('ArrowLeft');
+  expect(await levelIndex()).toBe(0);
 });
 
 test.describe('on an iPad', () => {
   test.use({ viewport: { width: 1180, height: 820 }, hasTouch: true });
 
+  /** Tap a spot given in game pixels. */
+  async function tapAt(page, x, y) {
+    const box = await page.locator('canvas').boundingBox();
+    await page.touchscreen.tap(box.x + (x / 320) * box.width, box.y + (y / 224) * box.height);
+  }
+
   test('sliding a finger moves you, and lifting it stops you', async ({ page }) => {
     await page.goto(GAME);
-    await page.touchscreen.tap(590, 600);
-    await expect.poll(() => screen(page)).toBe('playing');
+    await tapAt(page, 160, 160);
+    expect(await screen(page)).toBe('levels');
+    await tapAt(page, 52, 94); // Level 1.
+    expect(await screen(page)).toBe('playing');
     const start = await player(page);
 
     const touch = await page.context().newCDPSession(page);
@@ -56,18 +84,14 @@ test.describe('on an iPad', () => {
     await expect.poll(async () => (await player(page)).walking).toBe(false);
   });
 
-  test('the arrows on the title screen pick a level you have reached', async ({ page }) => {
+  test('tapping a level plays it, unless it is locked', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('island-attack-unlocked-level', '2'));
     await page.goto(GAME);
-    const levelIndex = () => page.evaluate(() => window.islandAttack.levelIndex);
-    expect(await levelIndex()).toBe(2);
-    const box = await page.locator('canvas').boundingBox();
-    const tapAt = (x, y) =>
-      page.touchscreen.tap(box.x + (x / 320) * box.width, box.y + (y / 224) * box.height);
-    await tapAt(94, 135);
-    expect(await levelIndex()).toBe(1);
-    await tapAt(226, 135);
-    expect(await levelIndex()).toBe(2);
-    expect(await screen(page)).toBe('title');
+    await tapAt(page, 160, 160);
+    await tapAt(page, 214, 94); // Level 4 is locked.
+    expect(await screen(page)).toBe('levels');
+    await tapAt(page, 106, 94);
+    expect(await screen(page)).toBe('playing');
+    expect(await page.evaluate(() => window.islandAttack.levelIndex)).toBe(1);
   });
 });
